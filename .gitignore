@@ -1,0 +1,29 @@
+# ============================================================
+#  .gitignore — Café Nova
+#  Archivos que NO se suben a GitHub
+# ============================================================
+
+# --- Datos generados por el programa ---
+# La carpeta datos/ se crea sola al correr el programa.
+# No la subimos para que no choquen los datos de prueba
+# de cada integrante. El programa la regenera vacía.
+datos/
+
+# --- IMPORTANTE: contraseña del correo ---
+# Si el Estudiante 4 guarda la clave del Gmail en un archivo,
+# ponlo aquí para NO subirlo a GitHub por seguridad.
+config_correo.py
+.env
+
+# --- Archivos temporales de Python ---
+__pycache__/
+*.pyc
+*.pyo
+
+# --- Archivos del sistema operativo ---
+.DS_Store
+Thumbs.db
+
+# --- Carpetas de editores ---
+.vscode/
+.idea/
