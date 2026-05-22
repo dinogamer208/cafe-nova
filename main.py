@@ -9,8 +9,10 @@ import tkinter as tk                  # Para crear la ventana y los botones
 from tkinter import messagebox        # Para mostrar avisos emergentes
 
 # ── Importamos las funciones base que hizo el Estudiante 2 ──
-# (todo esto ya está listo en utils.py)
-from utils import (
+# (utils.py está dentro de la carpeta Script/, por eso usamos
+#  "from Script.utils import ...". El archivo Script/__init__.py
+#  es lo que permite importar desde esa carpeta.)
+from Script.utils import (
     crear_carpeta_datos,
     COLORES,
     FUENTE_NORMAL,
@@ -23,7 +25,8 @@ from utils import (
 #  IMPORTACIONES TOLERANTES DE LOS MÓDULOS DEL EQUIPO
 # ════════════════════════════════════════════════════════════
 # Los módulos productos.py, pedidos.py, clientes.py y caja.py
-# todavía NO están listos (los hacen los Estudiantes 3 y 4).
+# viven dentro de la carpeta Script/ y todavía NO están listos
+# (los hacen los Estudiantes 3 y 4).
 #
 # Para que main.py funcione DESDE YA sin esperar a nadie,
 # intentamos importarlos. Si alguno no existe todavía, el
@@ -31,7 +34,7 @@ from utils import (
 # aviso de "módulo en construcción".
 #
 # Cuando un compañero termine su módulo, solo tiene que poner
-# el archivo en la carpeta y su botón empezará a funcionar
+# el archivo dentro de Script/ y su botón empezará a funcionar
 # automáticamente. No hay que tocar nada más aquí.
 # ────────────────────────────────────────────────────────────
 
@@ -44,30 +47,30 @@ modulos = {
     "caja":      None,
 }
 
-# --- productos.py (Estudiante 3) ---
+# --- Script/productos.py (Estudiante 3) ---
 try:
-    import productos
+    from Script import productos
     modulos["productos"] = productos
 except ImportError:
     pass  # Todavía no existe, no pasa nada
 
-# --- pedidos.py (Estudiante 3) ---
+# --- Script/pedidos.py (Estudiante 3) ---
 try:
-    import pedidos
+    from Script import pedidos
     modulos["pedidos"] = pedidos
 except ImportError:
     pass
 
-# --- clientes.py (Estudiante 4) ---
+# --- Script/clientes.py (Estudiante 4) ---
 try:
-    import clientes
+    from Script import clientes
     modulos["clientes"] = clientes
 except ImportError:
     pass
 
-# --- caja.py (Estudiante 4) ---
+# --- Script/caja.py (Estudiante 4) ---
 try:
-    import caja
+    from Script import caja
     modulos["caja"] = caja
 except ImportError:
     pass
