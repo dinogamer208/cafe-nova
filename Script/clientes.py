@@ -137,10 +137,9 @@ def registrar_cliente(ventana_padre):
         entrada.pack(fill="x", ipady=5)
         return entrada
 
-    entrada_nombre    = campo(frame_registrar, "Nombre completo *")
-    entrada_correo    = campo(frame_registrar, "Correo electrónico *")
-    entrada_telefono  = campo(frame_registrar, "Teléfono")
-    entrada_direccion = campo(frame_registrar, "Dirección")
+    entrada_nombre   = campo(frame_registrar, "Nombre completo *")
+    entrada_correo   = campo(frame_registrar, "Correo electrónico *")
+    entrada_telefono = campo(frame_registrar, "Teléfono")
 
     etiqueta_estado = tk.Label(
         frame_registrar,
@@ -156,7 +155,6 @@ def registrar_cliente(ventana_padre):
         nombre   = entrada_nombre.get().strip()
         correo   = entrada_correo.get().strip()
         telefono = entrada_telefono.get().strip()
-        direccion = entrada_direccion.get().strip()
 
         # ── Validaciones ────────────────────────────────────
         if not nombre:
@@ -191,7 +189,6 @@ def registrar_cliente(ventana_padre):
             "nombre":    nombre,
             "correo":    correo,
             "telefono":  telefono,
-            "direccion": direccion,
             "fecha_registro": fecha_hoy(),
             "hora_registro":  hora_actual(),
         }
@@ -203,7 +200,6 @@ def registrar_cliente(ventana_padre):
         entrada_nombre.delete(0, tk.END)
         entrada_correo.delete(0, tk.END)
         entrada_telefono.delete(0, tk.END)
-        entrada_direccion.delete(0, tk.END)
 
         etiqueta_estado.config(
             text=f"✓ Cliente '{nombre}' registrado con ID {nuevo['id']}.",
@@ -296,11 +292,10 @@ def registrar_cliente(ventana_padre):
             for c in encontrados:
                 lista_resultados.insert(tk.END,
                     f"ID: {c.get('id', '—')}\n"
-                    f"Nombre:    {c.get('nombre', '—')}\n"
-                    f"Correo:    {c.get('correo', '—')}\n"
-                    f"Teléfono:  {c.get('telefono', '—')}\n"
-                    f"Dirección: {c.get('direccion', '—')}\n"
-                    f"Registro:  {c.get('fecha_registro', '—')}\n"
+                    f"Nombre:   {c.get('nombre', '—')}\n"
+                    f"Correo:   {c.get('correo', '—')}\n"
+                    f"Teléfono: {c.get('telefono', '—')}\n"
+                    f"Registro: {c.get('fecha_registro', '—')}\n"
                     f"{'─' * 40}\n"
                 )
 
