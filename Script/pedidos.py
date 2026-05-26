@@ -123,7 +123,7 @@ def tomar_pedido(ventana_padre):
 
     win = tk.Toplevel(ventana_padre)
     win.title("Tomar Pedido - Cafe Nova")
-    win.geometry("750x590")
+    win.geometry("750x660")
     win.resizable(False, False)
     win.config(bg=COLOR_FONDO)
     win.grab_set()
