@@ -77,6 +77,22 @@ except ImportError:
 
 
 # ════════════════════════════════════════════════════════════
+#  FUNCIÓN: _vigilar_ventana
+# ════════════════════════════════════════════════════════════
+def _vigilar_ventana(ventana_padre):
+    """
+    Revisa cada 200 ms si quedan ventanas secundarias abiertas.
+    Cuando ya no queda ninguna, vuelve a mostrar la ventana principal.
+    """
+    hijos = [w for w in ventana_padre.winfo_children()
+             if isinstance(w, tk.Toplevel) and w.winfo_exists()]
+    if hijos:
+        ventana_padre.after(200, lambda: _vigilar_ventana(ventana_padre))
+    else:
+        ventana_padre.deiconify()
+
+
+# ════════════════════════════════════════════════════════════
 #  FUNCIÓN: abrir_modulo
 # ════════════════════════════════════════════════════════════
 def abrir_modulo(nombre_modulo, nombre_funcion, ventana_padre):
@@ -124,10 +140,15 @@ def abrir_modulo(nombre_modulo, nombre_funcion, ventana_padre):
     # Caso 3: todo bien → llamamos a la función del módulo
     try:
         funcion = getattr(modulo, nombre_funcion)
-        funcion(ventana_padre)
+        ventana_padre.withdraw()          # Ocultar ventana principal
+        ventana_secundaria = funcion(ventana_padre)
+        # Al cerrar la ventana secundaria, volver a mostrar la principal
+        def _restaurar():
+            ventana_padre.deiconify()
+        # Buscamos la ventana secundaria recién creada
+        ventana_padre.after(100, lambda: _vigilar_ventana(ventana_padre))
     except Exception as e:
-        # Si el módulo del compañero tiene un error interno,
-        # lo mostramos sin tumbar todo el programa.
+        ventana_padre.deiconify()         # Restaurar si hubo error
         messagebox.showerror(
             "Error en el módulo",
             f"Ocurrió un error dentro de '{nombre_modulo}.py':\n\n{e}"
