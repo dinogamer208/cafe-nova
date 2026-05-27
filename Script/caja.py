@@ -24,11 +24,9 @@ from Script.utils import (
     generar_id,
     fecha_hoy,
     hora_actual,
-    Ruta_Pedidos,   # datos/pedidos.json  → lo escribe el Estudiante 3
+    RUTA_PEDIDOS,   # datos/pedidos.json  → lo escribe el Estudiante 3
+    RUTA_CIERRES,   # datos/cierres.json  → donde guardamos los cierres de caja
 )
-
-import os
-Ruta_Caja = os.path.join("datos", "caja.json")
 
 # ════════════════════════════════════════════════════════════
 #  HELPERS INTERNOS
@@ -42,7 +40,7 @@ def _pedidos_de_hoy():
     Si el archivo no existe o está vacío, devuelve lista vacía.
     """
     hoy = fecha_hoy()
-    todos = cargar_json(Ruta_Pedidos)
+    todos = cargar_json(RUTA_PEDIDOS)
     return [p for p in todos if p.get("fecha", "") == hoy]
 
 
@@ -237,7 +235,7 @@ def control_caja(ventana_padre):
 
     def _cerrar_caja():
         """Guarda el cierre en caja.json si no se ha cerrado hoy."""
-        cierres = cargar_json(Ruta_Caja)
+        cierres = cargar_json(RUTA_CIERRES)
 
         if _esta_cerrada_hoy(cierres):
             lbl_estado_cierre.config(
@@ -271,7 +269,7 @@ def control_caja(ventana_padre):
             "num_pedidos":    len(pedidos),
         }
         cierres.append(cierre)
-        guardar_json(Ruta_Caja, cierres)
+        guardar_json(RUTA_CIERRES, cierres)
 
         lbl_estado_cierre.config(
             text=f"✓ Caja cerrada. Total del día: ${total_dia:.2f}", fg="green"
@@ -339,7 +337,7 @@ def control_caja(ventana_padre):
 
     def _cargar_historial():
         """Rellena el historial con todos los cierres guardados."""
-        cierres = cargar_json(Ruta_Caja)
+        cierres = cargar_json(RUTA_CIERRES)
         txt_historial.config(state="normal")
         txt_historial.delete("1.0", tk.END)
 

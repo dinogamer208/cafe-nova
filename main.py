@@ -15,14 +15,14 @@ from tkinter import messagebox        # Para mostrar avisos emergentes
 #  es lo que permite importar desde esa carpeta.)
 from Script.utils import (
     crear_carpeta_datos,
-    Colores,
-    Fuente_Normal,
-    Fuente_TiTulo,
-    Fuente_Boton,
+    COLORES,
+    FUENTE_NORMAL,
+    FUENTE_TITULO,
+    FUENTE_BOTON,
 )
 
 # ── Login con roles (lo hizo el Estudiante 2) ──
-from Script.login import mostrar_login, Permisos
+from Script.login import mostrar_login, PERMISOS
 
 
 # ════════════════════════════════════════════════════════════
@@ -181,11 +181,11 @@ def crear_boton(contenedor, numero, texto, comando):
     boton = tk.Button(
         contenedor,
         text=f"  {numero}.  {texto}",
-        font=Fuente_Boton,
-        bg=Colores["secundario"],
-        fg=Colores["blanco"],
-        activebackground=Colores["primario"],
-        activeforeground=Colores["blanco"],
+        font=FUENTE_BOTON,
+        bg=COLORES["secundario"],
+        fg=COLORES["blanco"],
+        activebackground=COLORES["primario"],
+        activeforeground=COLORES["blanco"],
         relief="flat",
         anchor="w",            # Texto alineado a la izquierda
         padx=20,
@@ -238,17 +238,35 @@ def _encabezado_de_texto(encabezado):
         encabezado,
         text="☕  CAFÉ NOVA",
         font=("Arial", 22, "bold"),
-        bg=Colores["primario"],
-        fg=Colores["blanco"],
+        bg=COLORES["primario"],
+        fg=COLORES["blanco"],
     )
     titulo.pack(pady=(22, 0))
 
     subtitulo = tk.Label(
         encabezado,
         text="Sistema de Gestión",
-        font=Fuente_Normal,
-        bg=Colores["primario"],
-        fg=Colores["blanco"],
+        font=FUENTE_NORMAL,
+        bg=COLORES["primario"],
+        fg=COLORES["blanco"],
+    )
+    titulo.pack(pady=(22, 0))
+
+    subtitulo = tk.Label(
+        encabezado,
+        text="Sistema de Gestión",
+        font=FUENTE_NORMAL,
+        bg=COLORES["primario"],
+        fg=COLORES["blanco"],
+    )
+    titulo.pack(pady=(22, 0))
+
+    subtitulo = tk.Label(
+        encabezado,
+        text="Sistema de Gestión",
+        font=FUENTE_NORMAL,
+        bg=COLORES["primario"],
+        fg=COLORES["blanco"],
     )
     subtitulo.pack()
 
@@ -265,23 +283,23 @@ def construir_ventana_principal(rol):
 
     Parámetros:
         rol (str): El rol del usuario que inició sesión
-                   ("Cliente", "Mesero", "Cajero", "Dispensador").
+                ("Cliente", "Mesero", "Cajero", "Dispensador").
 
     Retorna:
         tk.Tk: La ventana principal ya armada.
     """
     # Lista de números de botones que este rol puede ver
-    permitidos = Permisos.get(rol, [])
+    permitidos = PERMISOS.get(rol, [])
 
     # ── 1. Crear la ventana ──
     ventana = tk.Tk()
     ventana.title("Café Nova — Sistema de Gestión")
     ventana.geometry("520x680")          # Ancho x alto
     ventana.resizable(False, False)      # No se puede redimensionar
-    ventana.config(bg=Colores["fondo"])
+    ventana.config(bg=COLORES["fondo"])
 
     # ── 2. Barra de encabezado (azul oscuro) ──
-    encabezado = tk.Frame(ventana, bg=Colores["primario"], height=110)
+    encabezado = tk.Frame(ventana, bg=COLORES["primario"], height=110)
     encabezado.pack(fill="x")
     encabezado.pack_propagate(False)     # Mantiene la altura fija
 
@@ -296,7 +314,7 @@ def construir_ventana_principal(rol):
         try:
             logo = tk.PhotoImage(file=ruta_logo)
             etiqueta_logo = tk.Label(
-                encabezado, image=logo, bg=Colores["primario"]
+                encabezado, image=logo, bg=COLORES["primario"]
             )
             # IMPORTANTE: guardar la referencia o la imagen no se ve.
             # Python "olvida" la imagen si no la guardamos en algún lado.
@@ -313,14 +331,14 @@ def construir_ventana_principal(rol):
     guia = tk.Label(
         ventana,
         text=f"Sesión: {rol}  ·  Selecciona una opción:",
-        font=Fuente_TiTulo,
-        bg=Colores["fondo"],
-        fg=Colores["texto"],
+        font=FUENTE_TITULO,
+        bg=COLORES["fondo"],
+        fg=COLORES["texto"],
     )
     guia.pack(pady=(20, 10))
 
     # ── 4. Contenedor de los botones ──
-    contenedor = tk.Frame(ventana, bg=Colores["fondo"])
+    contenedor = tk.Frame(ventana, bg=COLORES["fondo"])
     contenedor.pack(fill="both", expand=True)
 
     # ── 5. Los botones del menú (SOLO los permitidos para el rol) ──
@@ -349,11 +367,11 @@ def construir_ventana_principal(rol):
     boton_salir = tk.Button(
         contenedor,
         text="  0.  Salir",
-        font=Fuente_Boton,
-        bg=Colores["acento"],
-        fg=Colores["blanco"],
-        activebackground=Colores["error"],
-        activeforeground=Colores["blanco"],
+        font=FUENTE_BOTON,
+        bg=COLORES["acento"],
+        fg=COLORES["blanco"],
+        activebackground=COLORES["error"],
+        activeforeground=COLORES["blanco"],
         relief="flat",
         anchor="w",
         padx=20,
@@ -368,17 +386,17 @@ def construir_ventana_principal(rol):
         ventana,
         text="Café Nova © 2026  ·  Proyecto Python",
         font=("Arial", 9),
-        bg=Colores["fondo"],
-        fg=Colores["texto"],
+        bg=COLORES["fondo"],
+        fg=COLORES["texto"],
     )
     pie.pack(side="bottom", pady=8)
 
     return ventana
 
 
-# ════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════
 #  PUNTO DE ENTRADA DEL PROGRAMA
-# ════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════
 # Esto es lo PRIMERO que se ejecuta cuando corres el programa
 # con "python main.py". Sigue el orden del diagrama de flujo:
 #   1. Crear carpeta y archivos de datos

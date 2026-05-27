@@ -3,14 +3,19 @@ import json # Para leer y guardar archivos .json
 from datetime import datetime # Para obtener la fecha y hora actual
 
 # ---Rutas de los archivos de datos---
-# Aquí se definen las rutas de los 3 archivos donde se guarda
-Carpeta_Datos = "datos"
-Ruta_Productos = os.path.join(Carpeta_Datos, "productos.json")
-Ruta_Clientes = os.path.join(Carpeta_Datos, "clientes.json")
-Ruta_Pedidos = os.path.join(Carpeta_Datos, "pedidos.json")
+# Aquí se definen las rutas de los archivos donde se guarda
+# toda la información del sistema. Si cambias algo aquí,
+# cambia en todo el programa automáticamente.
+
+CARPETA_DATOS  = "datos"
+RUTA_PRODUCTOS = os.path.join(CARPETA_DATOS, "productos.json")
+RUTA_CLIENTES  = os.path.join(CARPETA_DATOS, "clientes.json")
+RUTA_PEDIDOS   = os.path.join(CARPETA_DATOS, "pedidos.json")
+RUTA_CIERRES   = os.path.join(CARPETA_DATOS, "cierres.json")
+RUTA_USUARIOS  = os.path.join(CARPETA_DATOS, "usuarios.json")
 
 # ---Colores Para Tkinter---
-Colores = {
+COLORES = {
     "primario":    "#1F4E79",   # Azul oscuro — barras y encabezados
     "secundario":  "#2E75B6",   # Azul medio — botones principales
     "acento":      "#E07B2A",   # Naranja     — botones de acción
@@ -22,10 +27,10 @@ Colores = {
     "pendiente":   "#E07B2A",   # Naranja     — factura pendiente
 }
 
-# Fuente general del sistema 
-Fuente_Normal = ("Arial", 11)
-Fuente_TiTulo = ("Arial", 14, "bold")
-Fuente_Boton = ("Arial", 11, "bold")
+# Fuente general del sistema
+FUENTE_NORMAL = ("Arial", 11)
+FUENTE_TITULO = ("Arial", 14, "bold")
+FUENTE_BOTON  = ("Arial", 11, "bold")
 
 # ---Función crear_carpeta_datos--------
 
@@ -40,11 +45,13 @@ def crear_carpeta_datos():
     No retorna nada.
     """
     # Si la carpeta 'datos' no existe, la crea
-    if not os.path.exists(Carpeta_Datos):
-        os.makedirs(Carpeta_Datos)
+    if not os.path.exists(CARPETA_DATOS):
+        os.makedirs(CARPETA_DATOS)
 
-    # Si los archivo no existen, los crea vacíos con lista []
-    for ruta in [Ruta_Productos, Ruta_Clientes, Ruta_Pedidos]:
+    # Si los archivos no existen, los crea vacíos con lista []
+    # OJO: usuarios.json NO se incluye aquí porque debe traer datos
+    # de fábrica (no debe nacer vacío, o nadie podría iniciar sesión).
+    for ruta in [RUTA_PRODUCTOS, RUTA_CLIENTES, RUTA_PEDIDOS, RUTA_CIERRES]:
         if not os.path.exists(ruta):
             guardar_json(ruta, [])
 
@@ -66,7 +73,7 @@ def cargar_json(ruta):
             Retorna [] si hay cualquier error.
 
     Ejemplo de uso:
-        productos = cargar_json(Ruta_Productos)
+        productos = cargar_json(RUTA_PRODUCTOS)
     """
     try:
         with open(ruta, "r", encoding="utf-8") as archivo:
@@ -102,7 +109,7 @@ def guardar_json(ruta, datos):
     except Exception as e:
         print(f"Error al guardar en {ruta}: {e}")
         return False
-    
+
 #---Función: hora_actual
 def hora_actual():
     """
@@ -237,7 +244,7 @@ def validar_precio(valor):
         return precio
     except ValueError:
         return False
-    
+
 # ── FUNCIÓN: calcular_total_con_iva ─────────────────────────
 def calcular_total_con_iva(subtotal, iva=0.13):
     """
@@ -277,8 +284,8 @@ if __name__ == "__main__":
 
     # Probar guardar y cargar JSON
     datos_prueba = [{"id": "P001", "nombre": "Café Americano", "precio": 2.50}]
-    guardar_json(Ruta_Productos, datos_prueba)
-    cargado = cargar_json(Ruta_Productos)
+    guardar_json(RUTA_PRODUCTOS, datos_prueba)
+    cargado = cargar_json(RUTA_PRODUCTOS)
     print(f"✓ JSON guardado y cargado: {cargado}")
 
     # Probar hora
@@ -301,4 +308,3 @@ if __name__ == "__main__":
     print(f"✓ Total con IVA:   {resultado}")
 
     print("\n=== Todas las pruebas pasaron ✓ ===")
-

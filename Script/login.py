@@ -6,21 +6,22 @@
 #   - Cliente entra DIRECTO, sin contraseña.
 #   - Mesero, Cajero y Admin piden contraseña al elegirlos.
 #
-#  Las contraseñas están en Script/usuarios.json.
+#  Las contraseñas están en datos/usuarios.json.
 # ============================================================
 
 import os
 import json
 import tkinter as tk
-from tkinter import messagebox, simpledialog
+from tkinter import messagebox
 
 from Script.utils import (
-    Colores, Fuente_Normal, Fuente_TiTulo, Fuente_Boton,
+    COLORES, FUENTE_NORMAL, FUENTE_TITULO, FUENTE_BOTON,
+    RUTA_USUARIOS,
 )
 
 
-# ── Ruta del archivo de usuarios (está junto a este archivo) ──
-RUTA_USUARIOS = os.path.join(os.path.dirname(__file__), "..", "datos", "usuarios.json")
+# La ruta del archivo de usuarios viene de utils.py (RUTA_USUARIOS).
+# Apunta a datos/usuarios.json — todos los archivos JSON viven en datos/.
 
 
 # ════════════════════════════════════════════════════════════
@@ -34,7 +35,7 @@ RUTA_USUARIOS = os.path.join(os.path.dirname(__file__), "..", "datos", "usuarios
 #   3 = Calcular Total    7 = Administrar Productos
 #   4 = Registrar Cliente
 # ────────────────────────────────────────────────────────────
-Permisos = {
+PERMISOS = {
     "Admin":    [1, 2, 3, 4, 5, 6, 7],
     "Cliente":  [1],
     "Mesero":   [1, 2],
@@ -50,11 +51,32 @@ ROLES_SIN_CLAVE = ["Cliente"]
 # ════════════════════════════════════════════════════════════
 def cargar_usuarios():
     """
-    Lee la lista de usuarios desde usuarios.json.
+    Lee la lista de usuarios desde datos/usuarios.json.
+
+    Si el archivo no existe (primera vez que se corre el programa,
+    o alguien lo borró), crea uno con los usuarios por defecto
+    para que el sistema siempre arranque.
 
     Retorna:
-        list: Lista de usuarios. Lista vacía si falla.
+        list: Lista de usuarios.
     """
+    # Si el archivo no existe, lo creamos con los usuarios por defecto
+    if not os.path.exists(RUTA_USUARIOS):
+        usuarios_default = [
+            {"usuario": "admin",   "clave": "admin", "rol": "Admin"},
+            {"usuario": "cliente", "clave": "1234",  "rol": "Cliente"},
+            {"usuario": "mesero",  "clave": "1234",  "rol": "Mesero"},
+            {"usuario": "cajero",  "clave": "1234",  "rol": "Cajero"},
+        ]
+        try:
+            os.makedirs(os.path.dirname(RUTA_USUARIOS), exist_ok=True)
+            with open(RUTA_USUARIOS, "w", encoding="utf-8") as f:
+                json.dump(usuarios_default, f, indent=4, ensure_ascii=False)
+            return usuarios_default
+        except Exception:
+            return []
+
+    # Si existe, lo leemos normal
     try:
         with open(RUTA_USUARIOS, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -101,9 +123,9 @@ def mostrar_login():
 
     ventana = tk.Tk()
     ventana.title("Café Nova — Iniciar Sesión")
-    ventana.geometry("400x480")
+    ventana.geometry("400x560")
     ventana.resizable(False, False)
-    ventana.config(bg=Colores["fondo"])
+    ventana.config(bg=COLORES["fondo"])
 
     # Forzar que la ventana aparezca al frente (no escondida detrás)
     ventana.lift()
@@ -111,17 +133,17 @@ def mostrar_login():
     ventana.after(100, lambda: ventana.attributes("-topmost", False))
 
     # ── Encabezado azul ──
-    encabezado = tk.Frame(ventana, bg=Colores["primario"], height=100)
+    encabezado = tk.Frame(ventana, bg=COLORES["primario"], height=100)
     encabezado.pack(fill="x")
     encabezado.pack_propagate(False)
     tk.Label(
         encabezado, text="☕  CAFÉ NOVA",
         font=("Arial", 20, "bold"),
-        bg=Colores["primario"], fg=Colores["blanco"]
+        bg=COLORES["primario"], fg=COLORES["blanco"]
     ).pack(pady=(30, 0))
     tk.Label(
         encabezado, text="¿Quién eres?",
-        font=Fuente_Normal, bg=Colores["primario"], fg=Colores["blanco"]
+        font=FUENTE_NORMAL, bg=COLORES["primario"], fg=COLORES["blanco"]
     ).pack()
 
     # ── Función que maneja la elección de un rol ──
@@ -132,32 +154,64 @@ def mostrar_login():
             ventana.destroy()
             return
 
-        # Si necesita clave, la pedimos en una ventanita
-        clave = simpledialog.askstring(
-            "Contraseña",
-            f"Contraseña para {rol}:",
-            show="*",
-            parent=ventana
-        )
+        # Si necesita clave, abrimos un cuadro propio para pedirla.
+        # (Hacemos nuestro propio cuadro en vez de simpledialog para
+        #  que funcione bien en todas las versiones de Python.)
+        pedir_clave(rol)
 
-        # Si canceló el cuadro de la clave, no hacemos nada
-        if clave is None:
-            return
+    # ── Función: cuadro para pedir la contraseña de un rol ──
+    def pedir_clave(rol):
+        # Ventana pequeña encima del login
+        cuadro = tk.Toplevel(ventana)
+        cuadro.title("Contraseña")
+        cuadro.geometry("320x180")
+        cuadro.resizable(False, False)
+        cuadro.config(bg=COLORES["fondo"])
+        cuadro.transient(ventana)   # Queda ligada a la ventana de login
+        cuadro.grab_set()           # Bloquea el login hasta cerrar este cuadro
+        cuadro.lift()
+        cuadro.attributes("-topmost", True)
 
-        # Revisamos la clave
-        if clave_correcta(rol, clave):
-            resultado["rol"] = rol
-            ventana.destroy()
-        else:
-            messagebox.showerror(
-                "Acceso denegado",
-                f"Contraseña incorrecta para {rol}."
-            )
+        tk.Label(
+            cuadro, text=f"Contraseña para {rol}:",
+            font=FUENTE_NORMAL, bg=COLORES["fondo"], fg=COLORES["texto"]
+        ).pack(pady=(20, 8))
+
+        entrada = tk.Entry(cuadro, font=FUENTE_NORMAL, width=22, show="*")
+        entrada.pack()
+        entrada.focus_set()         # El cursor arranca aquí
+
+        def comprobar():
+            clave = entrada.get().strip()
+            if clave_correcta(rol, clave):
+                resultado["rol"] = rol
+                cuadro.destroy()
+                ventana.destroy()   # Cierra el login y entra al sistema
+            else:
+                messagebox.showerror(
+                    "Acceso denegado",
+                    f"Contraseña incorrecta para {rol}.",
+                    parent=cuadro
+                )
+                entrada.delete(0, tk.END)
+                entrada.focus_set()
+
+        tk.Button(
+            cuadro, text="Entrar",
+            font=FUENTE_BOTON,
+            bg=COLORES["acento"], fg=COLORES["blanco"],
+            activebackground=COLORES["primario"], activeforeground=COLORES["blanco"],
+            relief="flat", padx=20, pady=6, cursor="hand2",
+            command=comprobar
+        ).pack(pady=15)
+
+        # Permite entrar con la tecla Enter
+        cuadro.bind("<Return>", lambda evento: comprobar())
 
     # ── Texto guía ──
     tk.Label(
         ventana, text="Selecciona tu rol:",
-        font=Fuente_TiTulo, bg=Colores["fondo"], fg=Colores["texto"]
+        font=FUENTE_TITULO, bg=COLORES["fondo"], fg=COLORES["texto"]
     ).pack(pady=(25, 15))
 
     # ── Un botón por cada rol ──
@@ -166,20 +220,28 @@ def mostrar_login():
     for rol in roles:
         # El Cliente lo pintamos verde porque entra sin clave
         if rol in ROLES_SIN_CLAVE:
-            color = Colores["exito"]
-            texto = f"{rol} "
+            color = COLORES["exito"]
         else:
-            color = Colores["secundario"]
-            texto = f"{rol} "
+            color = COLORES["secundario"]
 
         tk.Button(
-            ventana, text=texto,
-            font=Fuente_Boton,
-            bg=color, fg=Colores["blanco"],
-            activebackground=Colores["primario"], activeforeground=Colores["blanco"],
+            ventana, text=rol,
+            font=FUENTE_BOTON,
+            bg=color, fg=COLORES["blanco"],
+            activebackground=COLORES["primario"], activeforeground=COLORES["blanco"],
             relief="flat", width=22, pady=10, cursor="hand2",
             command=lambda r=rol: elegir_rol(r)
         ).pack(pady=6)
+
+    # ── Botón Salir (cierra el programa) ──
+    tk.Button(
+        ventana, text="Salir del programa",
+        font=FUENTE_NORMAL,
+        bg=COLORES["error"], fg=COLORES["blanco"],
+        activebackground=COLORES["primario"], activeforeground=COLORES["blanco"],
+        relief="flat", width=22, pady=6, cursor="hand2",
+        command=lambda: ventana.destroy()   # Cierra sin guardar rol → main termina
+    ).pack(pady=(20, 10))
 
     # Mantenemos la ventana abierta hasta que elija o la cierre
     ventana.mainloop()
