@@ -204,10 +204,10 @@ def crear_boton(contenedor, numero, texto, comando):
 def salir(ventana):
     """
     Pregunta al usuario si de verdad quiere salir.
-    Si dice que sí, cierra el programa.
+    Si dice que sí, cierra el programa COMPLETO (no vuelve al login).
 
-    (Los datos ya se guardan automáticamente en cada módulo,
-    así que aquí solo cerramos la ventana.)
+    Como main() ahora es un bucle, necesitamos sys.exit() para
+    cortarlo. Sin esto, "Salir" se comportaría como "Cerrar sesión".
 
     Parámetros:
         ventana (tk.Tk): La ventana principal a cerrar.
@@ -218,6 +218,8 @@ def salir(ventana):
     )
     if confirmar:
         ventana.destroy()
+        import sys
+        sys.exit(0)
 
 
 # ════════════════════════════════════════════════════════════
@@ -363,10 +365,30 @@ def construir_ventana_principal(rol):
                 lambda m=modulo, f=funcion: abrir_modulo(m, f, ventana)
             )
 
-    # ── 6. Botón de salir (color naranja/acento, separado) ──
+    # ── 6. Botón Cerrar sesión (vuelve al login) ──
+    # Solo cierra esta ventana; main() detecta que se cerró
+    # y el bucle vuelve a mostrar el login para que entre otro usuario.
+    boton_cerrar_sesion = tk.Button(
+        contenedor,
+        text="  ↺   Cerrar sesión",
+        font=FUENTE_BOTON,
+        bg=COLORES["primario"],
+        fg=COLORES["blanco"],
+        activebackground=COLORES["secundario"],
+        activeforeground=COLORES["blanco"],
+        relief="flat",
+        anchor="w",
+        padx=20,
+        pady=12,
+        cursor="hand2",
+        command=ventana.destroy,   # Cierra esta ventana; el bucle vuelve al login
+    )
+    boton_cerrar_sesion.pack(fill="x", pady=(15, 5), padx=40)
+
+    # ── 7. Botón de salir (cierra TODO el programa) ──
     boton_salir = tk.Button(
         contenedor,
-        text="  0.  Salir",
+        text="  0.  Salir del programa",
         font=FUENTE_BOTON,
         bg=COLORES["acento"],
         fg=COLORES["blanco"],
@@ -379,7 +401,7 @@ def construir_ventana_principal(rol):
         cursor="hand2",
         command=lambda: salir(ventana),
     )
-    boton_salir.pack(fill="x", pady=(15, 5), padx=40)
+    boton_salir.pack(fill="x", pady=5, padx=40)
 
     # ── 7. Pie de página ──
     pie = tk.Label(
@@ -407,25 +429,34 @@ def construir_ventana_principal(rol):
 def main():
     """
     Función principal. Arranca todo el sistema en orden.
+
+    Funciona como un bucle:
+      Login → Menú principal → (cerrar sesión) → Login → ...
+    Solo sale del programa cuando el usuario cierra el login
+    o presiona "Salir del programa".
     """
     # Paso 1: asegurar que existan la carpeta datos/ y los .json
     crear_carpeta_datos()
 
-    # Paso 2: mostrar el login. Devuelve el rol si entra bien,
-    #         o None si cerró la ventana sin iniciar sesión.
-    rol = mostrar_login()
+    # Paso 2: bucle de sesión. Se repite hasta que el usuario
+    #         cierre el login (sin elegir rol) o pulse "Salir".
+    while True:
+        # Mostrar el login. Devuelve el rol si entra bien,
+        # o None si cerró la ventana sin iniciar sesión.
+        rol = mostrar_login()
 
-    # Si cerró el login sin entrar, terminamos el programa.
-    if rol is None:
-        return
+        # Si cerró el login sin entrar, terminamos el programa.
+        if rol is None:
+            return
 
-    # Paso 3: construir y mostrar la ventana principal con los
-    #         botones que corresponden al rol que inició sesión.
-    ventana = construir_ventana_principal(rol)
+        # Construir y mostrar la ventana principal con los
+        # botones que corresponden al rol que inició sesión.
+        ventana = construir_ventana_principal(rol)
 
-    # Paso 4: mantener la ventana abierta escuchando clics
-    #         (esto se queda corriendo hasta que el usuario sale)
-    ventana.mainloop()
+        # Mantener la ventana abierta. Cuando el usuario hace
+        # "Cerrar sesión", esto termina y el bucle vuelve al login.
+        # Cuando hace "Salir del programa", sys.exit() corta todo.
+        ventana.mainloop()
 
 
 # Solo arranca si ejecutas este archivo directamente
