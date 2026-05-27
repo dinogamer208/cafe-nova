@@ -318,3 +318,50 @@ def registrar_cliente(ventana_padre):
 
     # ── Mostrar pestaña inicial ──────────────────────────────
     mostrar_tab("registrar")
+
+import tkinter as tk
+from tkinter import messagebox
+
+from Script.utils import(
+    cargar_json, guardar_json, generar_id,
+    validar_correo, validar_telefono,
+    Ruta_Clientes, Colores, Fuente_TiTulo, Fuente_Normal
+)
+
+def registrar_clientes(ventana_padre):
+
+    ventana = tk.Toplevel(ventana_padre)
+    ventana.title("Registrar Cliente")
+    ventana.geometry("420x450")
+    ventana.config(bg=Colores["fondo"])
+
+    tk.Label(
+        ventana, text="Registrar Cliente",
+        font=Fuente_TiTulo, bg=Colores["fondo"], fg=Colores["texto"]
+    ).pack(pady=15)
+
+import smtplib
+from email.mime.text import MIMEText
+
+
+def enviar_factura(correo_cliente, asunto, mensaje):
+    try:
+        from Script.config_correo import(
+            correo, Clave, servidor_smtp, puerto_smtp
+        )
+
+        correo = MIMEText(mensaje, "plain", "utf-8")
+        correo["Subject"] = asunto
+        correo["From"]    = correo
+        correo["To"]      = correo_cliente
+
+        with smtplib.SMTP_SSL(servidor_smtp, puerto_smtp) as servidor:
+            servidor.login(correo, Clave) 
+            servidor.sendmail(correo, correo_cliente, correo.as_string())
+        
+        return True
+    
+    except Exception as e:
+        print(f"No se pudo enviar el correo: {e}")
+        return False
+    

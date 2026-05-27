@@ -136,10 +136,10 @@ def tomar_pedido(ventana_padre):
     frame_top.pack(fill="x", padx=20, pady=(12, 4))
 
     tk.Label(frame_top, text="Menu disponible:", font=FUENTE_TITULO,
-             bg=COLOR_FONDO, fg=COLOR_TEXTO).grid(row=0, column=0, sticky="w", pady=(0, 4))
+            bg=COLOR_FONDO, fg=COLOR_TEXTO).grid(row=0, column=0, sticky="w", pady=(0, 4))
 
     tabla_menu = ttk.Treeview(frame_top, columns=("nombre", "categoria", "precio"),
-                               show="headings", height=6, selectmode="browse")
+                            how="headings", height=6, selectmode="browse")
     tabla_menu.heading("nombre",    text="Nombre")
     tabla_menu.heading("categoria", text="Categoria")
     tabla_menu.heading("precio",    text="Precio")
@@ -150,10 +150,10 @@ def tomar_pedido(ventana_padre):
 
     for p in productos_disponibles:
         tabla_menu.insert("", tk.END,
-                          values=(p["nombre"], p["categoria"], f"${p['precio']:.2f}"))
+                        values=(p["nombre"], p["categoria"], f"${p['precio']:.2f}"))
 
     tk.Label(frame_top, text="Cantidad:", font=FUENTE_NORMAL,
-             bg=COLOR_FONDO).grid(row=2, column=0, sticky="w", pady=(8, 0))
+            bg=COLOR_FONDO).grid(row=2, column=0, sticky="w", pady=(8, 0))
     spin_cantidad = tk.Spinbox(frame_top, from_=1, to=99, width=6, font=FUENTE_NORMAL)
     spin_cantidad.grid(row=2, column=1, sticky="w", pady=(8, 0), padx=(6, 0))
 
@@ -276,9 +276,9 @@ def tomar_pedido(ventana_padre):
     frame_botones = tk.Frame(win, bg=COLOR_FONDO)
     frame_botones.pack(pady=10)
     _btn(frame_botones, "Confirmar pedido", confirmar_pedido,
-         color=COLOR_EXITO).pack(side="left", padx=10)
+        color=COLOR_EXITO).pack(side="left", padx=10)
     _btn(frame_botones, "Cancelar", win.destroy,
-         color=COLOR_ERROR).pack(side="left", padx=10)
+        color=COLOR_ERROR).pack(side="left", padx=10)
 
 
 # ============================================================
@@ -307,11 +307,11 @@ def calcular_total(ventana_padre):
     frame_lista.pack(fill="x", padx=20, pady=(12, 4))
 
     tk.Label(frame_lista, text="Pedidos pendientes:", font=FUENTE_TITULO,
-             bg=COLOR_FONDO).pack(anchor="w")
+            bg=COLOR_FONDO).pack(anchor="w")
 
     tabla_pedidos = ttk.Treeview(frame_lista,
-                                  columns=("id", "cliente", "fecha", "total"),
-                                  show="headings", height=5, selectmode="browse")
+                                columns=("id", "cliente", "fecha", "total"),
+                                show="headings", height=5, selectmode="browse")
     tabla_pedidos.heading("id",      text="ID")
     tabla_pedidos.heading("cliente", text="Cliente")
     tabla_pedidos.heading("fecha",   text="Fecha")
@@ -466,10 +466,10 @@ def historial(ventana_padre):
     frame_det = tk.Frame(win, bg=COLOR_FONDO)
     frame_det.pack(fill="x", padx=20, pady=(4, 4))
     tk.Label(frame_det, text="Detalle:", font=FUENTE_TITULO,
-             bg=COLOR_FONDO).pack(anchor="w")
+            bg=COLOR_FONDO).pack(anchor="w")
 
     text_det = tk.Text(frame_det, height=7, font=("Courier", 10),
-                       bg=COLOR_BLANCO, relief="flat", state="disabled")
+                    bg=COLOR_BLANCO, relief="flat", state="disabled")
     text_det.pack(fill="x")
 
     def mostrar_det(event):
@@ -500,4 +500,4 @@ def historial(ventana_padre):
         text_det.config(state="disabled")
 
     tabla_hist.bind("<<TreeviewSelect>>", mostrar_det)
-    _btn(win, "Cerrar", win.destroy, color=COLOR_ERROR).pack(pady=10)
+    _btn(win, "Cerrar", win.destroy, color=COLOR_ERROR).pack(pady=10) 

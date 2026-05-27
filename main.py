@@ -6,6 +6,7 @@
 # ============================================================
 
 import tkinter as tk                  # Para crear la ventana y los botones
+import os                             # Para encontrar la ruta del logo
 from tkinter import messagebox        # Para mostrar avisos emergentes
 
 # ── Importamos las funciones base que hizo el Estudiante 2 ──
@@ -14,11 +15,14 @@ from tkinter import messagebox        # Para mostrar avisos emergentes
 #  es lo que permite importar desde esa carpeta.)
 from Script.utils import (
     crear_carpeta_datos,
-    COLORES,
-    FUENTE_NORMAL,
-    FUENTE_TITULO,
-    FUENTE_BOTON,
+    Colores,
+    Fuente_Normal,
+    Fuente_TiTulo,
+    Fuente_Boton,
 )
+
+# ── Login con roles (lo hizo el Estudiante 2) ──
+from Script.login import mostrar_login, Permisos
 
 
 # ════════════════════════════════════════════════════════════
@@ -177,11 +181,11 @@ def crear_boton(contenedor, numero, texto, comando):
     boton = tk.Button(
         contenedor,
         text=f"  {numero}.  {texto}",
-        font=FUENTE_BOTON,
-        bg=COLORES["secundario"],
-        fg=COLORES["blanco"],
-        activebackground=COLORES["primario"],
-        activeforeground=COLORES["blanco"],
+        font=Fuente_Boton,
+        bg=Colores["secundario"],
+        fg=Colores["blanco"],
+        activebackground=Colores["primario"],
+        activeforeground=Colores["blanco"],
         relief="flat",
         anchor="w",            # Texto alineado a la izquierda
         padx=20,
@@ -217,101 +221,139 @@ def salir(ventana):
 
 
 # ════════════════════════════════════════════════════════════
-#  FUNCIÓN: construir_ventana_principal
+#  FUNCIÓN: _encabezado_de_texto
 # ════════════════════════════════════════════════════════════
-def construir_ventana_principal():
+def _encabezado_de_texto(encabezado):
     """
-    Crea y configura la ventana principal del sistema con
-    los 7 botones del menú (más el botón de salir).
+    Muestra el nombre de Café Nova como texto en el encabezado.
 
-    Esta es la pantalla que ve el usuario al abrir el programa.
+    Es el respaldo que se usa cuando todavía NO hay logo.png
+    (o si la imagen no se pudo cargar). Así la ventana siempre
+    se ve bien, con logo o sin él.
 
-    No recibe parámetros.
-
-    Retorna:
-        tk.Tk: La ventana principal ya armada.
+    Parámetros:
+        encabezado (tk.Frame): La barra azul donde va el nombre.
     """
-    # ── 1. Crear la ventana ──
-    ventana = tk.Tk()
-    ventana.title("Café Nova — Sistema de Gestión")
-    ventana.geometry("520x680")          # Ancho x alto
-    ventana.resizable(False, False)      # No se puede redimensionar
-    ventana.config(bg=COLORES["fondo"])
-
-    # ── 2. Barra de encabezado (azul oscuro) ──
-    encabezado = tk.Frame(ventana, bg=COLORES["primario"], height=110)
-    encabezado.pack(fill="x")
-    encabezado.pack_propagate(False)     # Mantiene la altura fija
-
-    # Logo / nombre del restaurante
     titulo = tk.Label(
         encabezado,
         text="☕  CAFÉ NOVA",
         font=("Arial", 22, "bold"),
-        bg=COLORES["primario"],
-        fg=COLORES["blanco"],
+        bg=Colores["primario"],
+        fg=Colores["blanco"],
     )
     titulo.pack(pady=(22, 0))
 
     subtitulo = tk.Label(
         encabezado,
         text="Sistema de Gestión",
-        font=FUENTE_NORMAL,
-        bg=COLORES["primario"],
-        fg=COLORES["blanco"],
+        font=Fuente_Normal,
+        bg=Colores["primario"],
+        fg=Colores["blanco"],
     )
     subtitulo.pack()
 
-    # ── 3. Texto guía ──
+
+# ════════════════════════════════════════════════════════════
+#  FUNCIÓN: construir_ventana_principal
+# ════════════════════════════════════════════════════════════
+def construir_ventana_principal(rol):
+    """
+    Crea y configura la ventana principal del sistema.
+
+    Muestra SOLO los botones que el rol del usuario puede usar
+    (según el diccionario PERMISOS de login.py).
+
+    Parámetros:
+        rol (str): El rol del usuario que inició sesión
+                   ("Cliente", "Mesero", "Cajero", "Dispensador").
+
+    Retorna:
+        tk.Tk: La ventana principal ya armada.
+    """
+    # Lista de números de botones que este rol puede ver
+    permitidos = Permisos.get(rol, [])
+
+    # ── 1. Crear la ventana ──
+    ventana = tk.Tk()
+    ventana.title("Café Nova — Sistema de Gestión")
+    ventana.geometry("520x680")          # Ancho x alto
+    ventana.resizable(False, False)      # No se puede redimensionar
+    ventana.config(bg=Colores["fondo"])
+
+    # ── 2. Barra de encabezado (azul oscuro) ──
+    encabezado = tk.Frame(ventana, bg=Colores["primario"], height=110)
+    encabezado.pack(fill="x")
+    encabezado.pack_propagate(False)     # Mantiene la altura fija
+
+    # ── Logo de Café Nova ──
+    # Buscamos el archivo imagenes/logo.png que está junto a main.py.
+    # Si existe, lo mostramos. Si no, mostramos el texto como respaldo
+    # (así el programa no se rompe si todavía no está el logo).
+    ruta_logo = os.path.join(os.path.dirname(__file__), "imagenes", "logo.png")
+
+    if os.path.exists(ruta_logo):
+        # El logo existe → lo cargamos como imagen
+        try:
+            logo = tk.PhotoImage(file=ruta_logo)
+            etiqueta_logo = tk.Label(
+                encabezado, image=logo, bg=Colores["primario"]
+            )
+            # IMPORTANTE: guardar la referencia o la imagen no se ve.
+            # Python "olvida" la imagen si no la guardamos en algún lado.
+            etiqueta_logo.image = logo
+            etiqueta_logo.pack(pady=10)
+        except Exception:
+            # Si el PNG está dañado o no se puede leer, usamos texto
+            _encabezado_de_texto(encabezado)
+    else:
+        # No hay logo todavía → mostramos el nombre como texto
+        _encabezado_de_texto(encabezado)
+
+    # ── 3. Texto guía (muestra el rol del usuario) ──
     guia = tk.Label(
         ventana,
-        text="Selecciona una opción:",
-        font=FUENTE_TITULO,
-        bg=COLORES["fondo"],
-        fg=COLORES["texto"],
+        text=f"Sesión: {rol}  ·  Selecciona una opción:",
+        font=Fuente_TiTulo,
+        bg=Colores["fondo"],
+        fg=Colores["texto"],
     )
     guia.pack(pady=(20, 10))
 
     # ── 4. Contenedor de los botones ──
-    contenedor = tk.Frame(ventana, bg=COLORES["fondo"])
+    contenedor = tk.Frame(ventana, bg=Colores["fondo"])
     contenedor.pack(fill="both", expand=True)
 
-    # ── 5. Los 7 botones del menú ──
-    # Cada botón llama a abrir_modulo con su módulo y función.
-    # La función estándar que cada módulo debe tener se llama
-    # 'abrir_ventana(ventana_padre)'. Coordina esto con tus
-    # compañeros para que todos usen el mismo nombre.
+    # ── 5. Los botones del menú (SOLO los permitidos para el rol) ──
+    # Definimos los 7 botones en una lista: (número, texto, módulo, función).
+    # Luego solo creamos los que están en la lista de permitidos del rol.
+    todos_los_botones = [
+        (1, "Ver Menú / Carta",        "productos", "ver_menu"),
+        (2, "Tomar Pedido",            "pedidos",   "tomar_pedido"),
+        (3, "Calcular Total / Factura","pedidos",   "calcular_total"),
+        (4, "Registrar Cliente",       "clientes",  "registrar_cliente"),
+        (5, "Historial de Pedidos",    "pedidos",   "historial"),
+        (6, "Control de Caja",         "caja",      "control_caja"),
+        (7, "Administrar Productos",   "productos", "administrar"),
+    ]
 
-    crear_boton(contenedor, 1, "Ver Menú / Carta",
-                lambda: abrir_modulo("productos", "ver_menu", ventana))
-
-    crear_boton(contenedor, 2, "Tomar Pedido",
-                lambda: abrir_modulo("pedidos", "tomar_pedido", ventana))
-
-    crear_boton(contenedor, 3, "Calcular Total / Factura",
-                lambda: abrir_modulo("pedidos", "calcular_total", ventana))
-
-    crear_boton(contenedor, 4, "Registrar Cliente",
-                lambda: abrir_modulo("clientes", "registrar_cliente", ventana))
-
-    crear_boton(contenedor, 5, "Historial de Pedidos",
-                lambda: abrir_modulo("pedidos", "historial", ventana))
-
-    crear_boton(contenedor, 6, "Control de Caja",
-                lambda: abrir_modulo("caja", "control_caja", ventana))
-
-    crear_boton(contenedor, 7, "Administrar Productos",
-                lambda: abrir_modulo("productos", "administrar", ventana))
+    for numero, texto, modulo, funcion in todos_los_botones:
+        if numero in permitidos:
+            # El default=... en el lambda evita un problema común:
+            # sin él, todos los botones llamarían al último módulo.
+            crear_boton(
+                contenedor, numero, texto,
+                lambda m=modulo, f=funcion: abrir_modulo(m, f, ventana)
+            )
 
     # ── 6. Botón de salir (color naranja/acento, separado) ──
     boton_salir = tk.Button(
         contenedor,
         text="  0.  Salir",
-        font=FUENTE_BOTON,
-        bg=COLORES["acento"],
-        fg=COLORES["blanco"],
-        activebackground=COLORES["error"],
-        activeforeground=COLORES["blanco"],
+        font=Fuente_Boton,
+        bg=Colores["acento"],
+        fg=Colores["blanco"],
+        activebackground=Colores["error"],
+        activeforeground=Colores["blanco"],
         relief="flat",
         anchor="w",
         padx=20,
@@ -326,8 +368,8 @@ def construir_ventana_principal():
         ventana,
         text="Café Nova © 2026  ·  Proyecto Python",
         font=("Arial", 9),
-        bg=COLORES["fondo"],
-        fg=COLORES["texto"],
+        bg=Colores["fondo"],
+        fg=Colores["texto"],
     )
     pie.pack(side="bottom", pady=8)
 
@@ -351,10 +393,19 @@ def main():
     # Paso 1: asegurar que existan la carpeta datos/ y los .json
     crear_carpeta_datos()
 
-    # Paso 2: construir y mostrar la ventana principal
-    ventana = construir_ventana_principal()
+    # Paso 2: mostrar el login. Devuelve el rol si entra bien,
+    #         o None si cerró la ventana sin iniciar sesión.
+    rol = mostrar_login()
 
-    # Paso 3: mantener la ventana abierta escuchando clics
+    # Si cerró el login sin entrar, terminamos el programa.
+    if rol is None:
+        return
+
+    # Paso 3: construir y mostrar la ventana principal con los
+    #         botones que corresponden al rol que inició sesión.
+    ventana = construir_ventana_principal(rol)
+
+    # Paso 4: mantener la ventana abierta escuchando clics
     #         (esto se queda corriendo hasta que el usuario sale)
     ventana.mainloop()
 

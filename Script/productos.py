@@ -58,14 +58,14 @@ def ver_menu(ventana_padre):
     barra.pack(fill="x")
     barra.pack_propagate(False)
     tk.Label(barra, text="☕  Menú / Carta",
-             font=("Arial", 16, "bold"), bg="#1F4E79", fg="white").pack(expand=True)
+            font=("Arial", 16, "bold"), bg="#1F4E79", fg="white").pack(expand=True)
 
     # ── Tabla ──
     frame = tk.Frame(win, bg="#F5F5F5")
     frame.pack(fill="both", expand=True, padx=20, pady=12)
 
     tabla = ttk.Treeview(frame, columns=("nombre", "categoria", "precio"),
-                         show="headings", height=14)
+                        show="headings", height=14)
     tabla.heading("nombre",    text="Nombre")
     tabla.heading("categoria", text="Categoría")
     tabla.heading("precio",    text="Precio")
@@ -77,15 +77,15 @@ def ver_menu(ventana_padre):
     productos = _cargar_productos()
     if not productos:
         tk.Label(frame, text="No hay productos registrados aún.",
-                 font=("Arial", 11), bg="#F5F5F5", fg="#888").pack(pady=10)
+                font=("Arial", 11), bg="#F5F5F5", fg="#888").pack(pady=10)
     else:
         for p in productos:
             tabla.insert("", tk.END,
-                         values=(p["nombre"], p["categoria"], f"${p['precio']:.2f}"))
+                        values=(p["nombre"], p["categoria"], f"${p['precio']:.2f}"))
 
     tk.Button(win, text="  Cerrar", font=("Arial", 11, "bold"),
-              bg="#CC3300", fg="white", relief="flat", pady=6,
-              cursor="hand2", command=win.destroy).pack(pady=10)
+            bg="#CC3300", fg="white", relief="flat", pady=6,
+            cursor="hand2", command=win.destroy).pack(pady=10)
 
 
 # ============================================================
@@ -109,7 +109,7 @@ def administrar(ventana_padre):
     barra.pack(fill="x")
     barra.pack_propagate(False)
     tk.Label(barra, text="☕  Administrar Productos",
-             font=("Arial", 16, "bold"), bg="#1F4E79", fg="white").pack(expand=True)
+            font=("Arial", 16, "bold"), bg="#1F4E79", fg="white").pack(expand=True)
 
     # ── Formulario ──
     frame_form = tk.Frame(win, bg="#F5F5F5")
@@ -219,13 +219,13 @@ def administrar(ventana_padre):
     frame_botones.pack(pady=10)
 
     tk.Button(frame_botones, text="Agregar",  bg="#4CAF50", fg="white", width=15,
-              command=agregar_producto).grid(row=0, column=0, padx=10)
+            command=agregar_producto).grid(row=0, column=0, padx=10)
     tk.Button(frame_botones, text="Editar",   bg="#2196F3", fg="white", width=15,
-              command=editar_producto).grid(row=0, column=1, padx=10)
+            command=editar_producto).grid(row=0, column=1, padx=10)
     tk.Button(frame_botones, text="Eliminar", bg="#F44336", fg="white", width=15,
-              command=eliminar_producto).grid(row=0, column=2, padx=10)
+            command=eliminar_producto).grid(row=0, column=2, padx=10)
     tk.Button(frame_botones, text="Cerrar",   bg="#CC3300", fg="white", width=15,
-              command=win.destroy).grid(row=0, column=3, padx=10)
+            command=win.destroy).grid(row=0, column=3, padx=10)
 
     tabla.pack(pady=10)
     tabla.bind("<<TreeviewSelect>>", seleccionar_producto)
