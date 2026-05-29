@@ -3,9 +3,11 @@
 #  Funciones:
 #    · control_caja(ventana)  → Botón 6
 #
-#  Los ingresos se leen desde datos/pedidos.json,
-#  que genera el Estudiante 3 con pedidos.py.
-#  Los cierres de caja se guardan en datos/caja.json.
+#  Cambios:
+#    · Fix: filtra pedidos comparando solo DD/MM/YYYY aunque
+#           pedidos.py guarde fecha y hora juntas.
+#    · Nuevo: calendario para filtrar historial por fecha.
+#    · Nuevo: botón Cerrar en cada pestaña.
 #
 #  Programador: Estudiante 4
 # ============================================================
@@ -13,6 +15,7 @@
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
+import calendar
 
 from Script.utils import (
     COLORES,
@@ -24,33 +27,136 @@ from Script.utils import (
     generar_id,
     fecha_hoy,
     hora_actual,
-    RUTA_PEDIDOS,   # datos/pedidos.json  → lo escribe el Estudiante 3
-    RUTA_CIERRES,   # datos/cierres.json  → donde guardamos los cierres de caja
+    RUTA_PEDIDOS,   # datos/pedidos.json  — lo escribe el Estudiante 3
+    RUTA_CIERRES,   # datos/cierres.json  — donde guardamos los cierres
 )
+
+# Alias para que el código interno sea más claro
+RUTA_CAJA = RUTA_CIERRES
+
 
 # ════════════════════════════════════════════════════════════
 #  HELPERS INTERNOS
 # ════════════════════════════════════════════════════════════
 
-def _pedidos_de_hoy():
+def _solo_fecha(cadena):
     """
-    Lee pedidos.json y devuelve solo los pedidos cuya fecha
-    coincide con hoy. Cada pedido debe tener al menos:
-        { "id", "fecha", "total", "estado" }
-    Si el archivo no existe o está vacío, devuelve lista vacía.
+    Extrae solo DD/MM/YYYY de una cadena que puede ser
+    "DD/MM/YYYY HH:MM" o ya solo "DD/MM/YYYY".
+    Así el filtro funciona sin importar cómo guardó pedidos.py.
     """
-    hoy = fecha_hoy()
+    return cadena.strip()[:10]
+
+
+def _pedidos_de_dia(dia):
+    """
+    Devuelve los pedidos cuya fecha (primeros 10 chars) coincide
+    con el día indicado en formato DD/MM/YYYY.
+    """
     todos = cargar_json(RUTA_PEDIDOS)
-    return [p for p in todos if p.get("fecha", "") == hoy]
+    return [p for p in todos if _solo_fecha(p.get("fecha", "")) == dia]
+
+
+def _pedidos_de_hoy():
+    return _pedidos_de_dia(fecha_hoy())
 
 
 def _esta_cerrada_hoy(cierres):
-    """
-    Devuelve True si ya se hizo un cierre de caja hoy.
-    Impide cerrar la caja dos veces en el mismo día.
-    """
     hoy = fecha_hoy()
     return any(c.get("fecha", "") == hoy for c in cierres)
+
+
+# ════════════════════════════════════════════════════════════
+#  WIDGET: CalendarioSimple
+#  Mini-calendario tkinter sin dependencias externas.
+# ════════════════════════════════════════════════════════════
+
+class CalendarioSimple(tk.Frame):
+    """
+    Muestra un mes con botones de día. Al hacer clic en un día
+    llama a on_seleccion(fecha_str) con formato DD/MM/YYYY.
+    """
+    DIAS_SEMANA = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sa", "Do"]
+
+    def __init__(self, parent, on_seleccion, **kwargs):
+        super().__init__(parent, bg=COLORES["fondo"], **kwargs)
+        self.on_seleccion = on_seleccion
+        hoy = datetime.now()
+        self.año  = hoy.year
+        self.mes  = hoy.month
+        self._construir()
+
+    def _construir(self):
+        for w in self.winfo_children():
+            w.destroy()
+
+        # ── Fila de navegación ──
+        nav = tk.Frame(self, bg=COLORES["fondo"])
+        nav.pack(fill="x")
+
+        tk.Button(nav, text="◀", font=("Arial", 10, "bold"),
+                  bg=COLORES["secundario"], fg=COLORES["blanco"],
+                  relief="flat", cursor="hand2", width=2,
+                  command=self._mes_anterior).pack(side="left")
+
+        nombre_mes = datetime(self.año, self.mes, 1).strftime("%B %Y").capitalize()
+        tk.Label(nav, text=nombre_mes,
+                 font=("Arial", 10, "bold"),
+                 bg=COLORES["fondo"], fg=COLORES["texto"],
+                 width=16).pack(side="left", expand=True)
+
+        tk.Button(nav, text="▶", font=("Arial", 10, "bold"),
+                  bg=COLORES["secundario"], fg=COLORES["blanco"],
+                  relief="flat", cursor="hand2", width=2,
+                  command=self._mes_siguiente).pack(side="right")
+
+        # ── Cabecera días de la semana ──
+        cabecera = tk.Frame(self, bg=COLORES["fondo"])
+        cabecera.pack(fill="x", pady=(4, 0))
+        for i, d in enumerate(self.DIAS_SEMANA):
+            tk.Label(cabecera, text=d, font=("Arial", 8, "bold"),
+                     bg=COLORES["fondo"], fg=COLORES["primario"],
+                     width=3).grid(row=0, column=i, padx=1)
+
+        # ── Cuadrícula de días ──
+        grilla = tk.Frame(self, bg=COLORES["fondo"])
+        grilla.pack()
+
+        primer_dia, total_dias = calendar.monthrange(self.año, self.mes)
+        col = primer_dia  # lunes=0
+        fila = 0
+
+        for dia in range(1, total_dias + 1):
+            fecha_str = f"{dia:02d}/{self.mes:02d}/{self.año}"
+            btn = tk.Button(
+                grilla, text=str(dia),
+                font=("Arial", 8),
+                bg="white", fg=COLORES["texto"],
+                relief="solid", bd=1,
+                width=3, cursor="hand2",
+                command=lambda f=fecha_str: self.on_seleccion(f),
+            )
+            btn.grid(row=fila, column=col, padx=1, pady=1)
+            col += 1
+            if col > 6:
+                col = 0
+                fila += 1
+
+    def _mes_anterior(self):
+        if self.mes == 1:
+            self.mes = 12
+            self.año -= 1
+        else:
+            self.mes -= 1
+        self._construir()
+
+    def _mes_siguiente(self):
+        if self.mes == 12:
+            self.mes = 1
+            self.año += 1
+        else:
+            self.mes += 1
+        self._construir()
 
 
 # ════════════════════════════════════════════════════════════
@@ -60,18 +166,14 @@ def _esta_cerrada_hoy(cierres):
 def control_caja(ventana_padre):
     """
     Abre la ventana de Control de Caja con tres pestañas:
-      · Resumen del día  — ingresos de hoy y total acumulado.
-      · Cierre de caja   — botón para cerrar y registrar el cierre.
-      · Historial        — cierres anteriores guardados en caja.json.
-
-    Parámetros:
-        ventana_padre (tk.Tk): Ventana principal de Café Nova.
+      · Resumen del día  — pedidos de hoy y total.
+      · Cierre de caja   — botón para cerrar el día.
+      · Historial        — cierres anteriores con filtro por calendario.
     """
 
-    # ── Ventana ──────────────────────────────────────────────
     ventana = tk.Toplevel(ventana_padre)
     ventana.title("Control de Caja — Café Nova")
-    ventana.geometry("560x620")
+    ventana.geometry("580x660")
     ventana.resizable(False, False)
     ventana.config(bg=COLORES["fondo"])
 
@@ -79,20 +181,19 @@ def control_caja(ventana_padre):
     enc = tk.Frame(ventana, bg=COLORES["primario"], height=70)
     enc.pack(fill="x")
     enc.pack_propagate(False)
-    tk.Label(
-        enc, text="💰  Control de Caja",
-        font=FUENTE_TITULO,
-        bg=COLORES["primario"], fg=COLORES["blanco"],
-    ).pack(pady=18)
+    tk.Label(enc, text="💰  Control de Caja",
+             font=FUENTE_TITULO,
+             bg=COLORES["primario"], fg=COLORES["blanco"]).pack(pady=18)
 
-    # ── Barra de pestañas ────────────────────────────────────
+    # ── Pestañas ─────────────────────────────────────────────
     barra = tk.Frame(ventana, bg=COLORES["fondo"])
     barra.pack(fill="x", padx=20, pady=(12, 0))
 
     area = tk.Frame(ventana, bg=COLORES["fondo"])
-    area.pack(fill="both", expand=True, padx=20, pady=10)
+    area.pack(fill="both", expand=True, padx=20, pady=8)
 
     frames = {}
+    botones_tab = {}
 
     def mostrar_tab(nombre):
         for f in frames.values():
@@ -100,23 +201,19 @@ def control_caja(ventana_padre):
         frames[nombre].pack(fill="both", expand=True)
         for n, b in botones_tab.items():
             b.config(bg=COLORES["primario"] if n == nombre else COLORES["secundario"])
-        # Refrescar datos al cambiar de pestaña
         if nombre == "resumen":
             _cargar_resumen()
         elif nombre == "historial":
             _cargar_historial()
 
-    botones_tab = {}
     for etiq, clave in [("📋 Resumen del día", "resumen"),
                          ("🔒 Cierre de caja",  "cierre"),
                          ("📂 Historial",        "historial")]:
-        b = tk.Button(
-            barra, text=etiq,
-            font=("Arial", 10, "bold"),
-            bg=COLORES["secundario"], fg=COLORES["blanco"],
-            relief="flat", padx=10, pady=6, cursor="hand2",
-            command=lambda c=clave: mostrar_tab(c),
-        )
+        b = tk.Button(barra, text=etiq,
+                      font=("Arial", 10, "bold"),
+                      bg=COLORES["secundario"], fg=COLORES["blanco"],
+                      relief="flat", padx=10, pady=6, cursor="hand2",
+                      command=lambda c=clave: mostrar_tab(c))
         b.pack(side="left", padx=(0, 5))
         botones_tab[clave] = b
 
@@ -126,65 +223,57 @@ def control_caja(ventana_padre):
     frame_resumen = tk.Frame(area, bg=COLORES["fondo"])
     frames["resumen"] = frame_resumen
 
-    # Etiqueta de fecha
-    tk.Label(
-        frame_resumen,
-        text=f"Fecha: {fecha_hoy()}",
-        font=FUENTE_NORMAL,
-        bg=COLORES["fondo"], fg=COLORES["texto"],
-        anchor="w",
-    ).pack(fill="x", pady=(4, 8))
+    tk.Label(frame_resumen, text=f"Fecha: {fecha_hoy()}",
+             font=FUENTE_NORMAL, bg=COLORES["fondo"],
+             fg=COLORES["texto"], anchor="w").pack(fill="x", pady=(4, 6))
 
-    # Área scrollable para la lista de pedidos
     frame_lista = tk.Frame(frame_resumen, bg=COLORES["fondo"])
     frame_lista.pack(fill="both", expand=True)
 
-    sb_resumen = tk.Scrollbar(frame_lista)
-    sb_resumen.pack(side="right", fill="y")
+    sb_res = tk.Scrollbar(frame_lista)
+    sb_res.pack(side="right", fill="y")
 
-    txt_resumen = tk.Text(
-        frame_lista,
-        font=FUENTE_NORMAL,
-        bg="white", fg=COLORES["texto"],
-        relief="solid", bd=1, state="disabled",
-        yscrollcommand=sb_resumen.set, wrap="word",
-    )
+    txt_resumen = tk.Text(frame_lista, font=FUENTE_NORMAL,
+                          bg="white", fg=COLORES["texto"],
+                          relief="solid", bd=1, state="disabled",
+                          yscrollcommand=sb_res.set, wrap="word")
     txt_resumen.pack(fill="both", expand=True)
-    sb_resumen.config(command=txt_resumen.yview)
+    sb_res.config(command=txt_resumen.yview)
 
-    # Etiqueta de total (abajo del listado)
-    lbl_total = tk.Label(
-        frame_resumen, text="Total del día: $0.00",
-        font=("Arial", 13, "bold"),
-        bg=COLORES["fondo"], fg=COLORES["primario"],
-    )
-    lbl_total.pack(pady=(8, 0))
+    lbl_total = tk.Label(frame_resumen, text="Total del día: $0.00",
+                         font=("Arial", 13, "bold"),
+                         bg=COLORES["fondo"], fg=COLORES["primario"])
+    lbl_total.pack(pady=(6, 0))
 
     def _cargar_resumen():
-        """Rellena el área de texto con los pedidos de hoy."""
         pedidos = _pedidos_de_hoy()
         txt_resumen.config(state="normal")
         txt_resumen.delete("1.0", tk.END)
-
         if not pedidos:
             txt_resumen.insert(tk.END, "No hay pedidos registrados hoy.")
             lbl_total.config(text="Total del día: $0.00")
         else:
             total_dia = 0.0
             for p in pedidos:
-                total_pedido = float(p.get("total", 0))
-                total_dia += total_pedido
+                monto = float(p.get("total", 0))
+                total_dia += monto
                 txt_resumen.insert(tk.END,
                     f"ID Pedido : {p.get('id', '—')}\n"
-                    f"Hora      : {p.get('hora', '—')}\n"
+                    f"Fecha/Hora: {p.get('fecha', '—')}\n"
                     f"Cliente   : {p.get('cliente', 'Consumidor final')}\n"
-                    f"Total     : ${total_pedido:.2f}\n"
+                    f"Total     : ${monto:.2f}\n"
                     f"Estado    : {p.get('estado', '—')}\n"
                     f"{'─' * 42}\n"
                 )
             lbl_total.config(text=f"Total del día: ${total_dia:.2f}")
-
         txt_resumen.config(state="disabled")
+
+    # Botón cerrar — pestaña resumen
+    tk.Button(frame_resumen, text="✖  Cerrar",
+              font=FUENTE_BOTON,
+              bg=COLORES["error"], fg=COLORES["blanco"],
+              relief="flat", pady=6, cursor="hand2",
+              command=ventana.destroy).pack(fill="x", pady=(8, 0))
 
     # ════════════════════════════════════════════════════════
     #  PESTAÑA 2 — CIERRE DE CAJA
@@ -192,175 +281,194 @@ def control_caja(ventana_padre):
     frame_cierre = tk.Frame(area, bg=COLORES["fondo"])
     frames["cierre"] = frame_cierre
 
-    tk.Label(
-        frame_cierre,
-        text="Cierre de caja del día",
-        font=FUENTE_TITULO,
-        bg=COLORES["fondo"], fg=COLORES["texto"],
-    ).pack(pady=(20, 6))
+    tk.Label(frame_cierre, text="Cierre de caja del día",
+             font=FUENTE_TITULO,
+             bg=COLORES["fondo"], fg=COLORES["texto"]).pack(pady=(20, 6))
 
-    tk.Label(
-        frame_cierre,
-        text=(
-            "Al cerrar la caja se guardará un resumen del día\n"
-            "con el total de ventas. Esta acción no se puede deshacer."
-        ),
-        font=FUENTE_NORMAL,
-        bg=COLORES["fondo"], fg=COLORES["texto"],
-        justify="center",
-    ).pack(pady=(0, 20))
+    tk.Label(frame_cierre,
+             text="Al cerrar la caja se guardará un resumen del día\n"
+                  "con el total de ventas. Esta acción no se puede deshacer.",
+             font=FUENTE_NORMAL, bg=COLORES["fondo"],
+             fg=COLORES["texto"], justify="center").pack(pady=(0, 16))
 
-    # Etiqueta que muestra el resumen antes de confirmar
-    lbl_preview = tk.Label(
-        frame_cierre, text="",
-        font=("Arial", 12, "bold"),
-        bg=COLORES["fondo"], fg=COLORES["primario"],
-    )
-    lbl_preview.pack(pady=(0, 10))
+    lbl_preview = tk.Label(frame_cierre, text="",
+                           font=("Arial", 12, "bold"),
+                           bg=COLORES["fondo"], fg=COLORES["primario"])
+    lbl_preview.pack(pady=(0, 8))
 
-    lbl_estado_cierre = tk.Label(
-        frame_cierre, text="",
-        font=FUENTE_NORMAL,
-        bg=COLORES["fondo"],
-    )
+    lbl_estado_cierre = tk.Label(frame_cierre, text="",
+                                 font=FUENTE_NORMAL, bg=COLORES["fondo"])
     lbl_estado_cierre.pack()
 
     def _preview_cierre():
-        """Muestra el total calculado antes de confirmar el cierre."""
         pedidos = _pedidos_de_hoy()
         total = sum(float(p.get("total", 0)) for p in pedidos)
         lbl_preview.config(
-            text=f"Pedidos hoy: {len(pedidos)}   |   Total: ${total:.2f}"
-        )
+            text=f"Pedidos hoy: {len(pedidos)}   |   Total: ${total:.2f}")
 
     def _cerrar_caja():
-        """Guarda el cierre en caja.json si no se ha cerrado hoy."""
-        cierres = cargar_json(RUTA_CIERRES)
-
+        cierres = cargar_json(RUTA_CAJA)
         if _esta_cerrada_hoy(cierres):
             lbl_estado_cierre.config(
-                text="⚠ La caja ya fue cerrada hoy.", fg="orange"
-            )
+                text="⚠ La caja ya fue cerrada hoy.", fg="orange")
             return
-
         pedidos = _pedidos_de_hoy()
         if not pedidos:
             lbl_estado_cierre.config(
                 text="⚠ No hay pedidos hoy. No se puede cerrar una caja vacía.",
-                fg="red",
-            )
+                fg="red")
             return
-
+        total_dia = sum(float(p.get("total", 0)) for p in pedidos)
         confirmar = messagebox.askyesno(
             "Confirmar cierre",
             f"¿Cerrar la caja del {fecha_hoy()}?\n\n"
             f"Pedidos: {len(pedidos)}\n"
-            f"Total:   ${sum(float(p.get('total',0)) for p in pedidos):.2f}"
+            f"Total:   ${total_dia:.2f}"
         )
         if not confirmar:
             return
-
-        total_dia = sum(float(p.get("total", 0)) for p in pedidos)
         cierre = {
-            "id":             generar_id(cierres, "CJ"),
-            "fecha":          fecha_hoy(),
-            "hora_cierre":    hora_actual(),
-            "total_ventas":   round(total_dia, 2),
-            "num_pedidos":    len(pedidos),
+            "id":           generar_id(cierres, "CJ"),
+            "fecha":        fecha_hoy(),
+            "hora_cierre":  hora_actual(),
+            "total_ventas": round(total_dia, 2),
+            "num_pedidos":  len(pedidos),
         }
         cierres.append(cierre)
-        guardar_json(RUTA_CIERRES, cierres)
-
+        guardar_json(RUTA_CAJA, cierres)
         lbl_estado_cierre.config(
-            text=f"✓ Caja cerrada. Total del día: ${total_dia:.2f}", fg="green"
-        )
+            text=f"✓ Caja cerrada. Total del día: ${total_dia:.2f}", fg="green")
 
-    tk.Button(
-        frame_cierre,
-        text="👁  Ver resumen antes de cerrar",
-        font=FUENTE_BOTON,
-        bg=COLORES["secundario"], fg=COLORES["blanco"],
-        relief="flat", padx=20, pady=8,
-        cursor="hand2",
-        command=_preview_cierre,
-    ).pack(fill="x", padx=40, pady=(0, 8))
+    tk.Button(frame_cierre, text="👁  Ver resumen antes de cerrar",
+              font=FUENTE_BOTON,
+              bg=COLORES["secundario"], fg=COLORES["blanco"],
+              relief="flat", padx=20, pady=8, cursor="hand2",
+              command=_preview_cierre).pack(fill="x", padx=40, pady=(0, 8))
 
-    tk.Button(
-        frame_cierre,
-        text="🔒  Cerrar Caja del Día",
-        font=FUENTE_BOTON,
-        bg=COLORES["acento"], fg=COLORES["blanco"],
-        activebackground=COLORES.get("error", "#c0392b"),
-        activeforeground=COLORES["blanco"],
-        relief="flat", padx=20, pady=10,
-        cursor="hand2",
-        command=_cerrar_caja,
-    ).pack(fill="x", padx=40)
+    tk.Button(frame_cierre, text="🔒  Cerrar Caja del Día",
+              font=FUENTE_BOTON,
+              bg=COLORES["acento"], fg=COLORES["blanco"],
+              relief="flat", padx=20, pady=10, cursor="hand2",
+              command=_cerrar_caja).pack(fill="x", padx=40)
+
+    # Botón cerrar — pestaña cierre
+    tk.Button(frame_cierre, text="✖  Cerrar",
+              font=FUENTE_BOTON,
+              bg=COLORES["error"], fg=COLORES["blanco"],
+              relief="flat", pady=6, cursor="hand2",
+              command=ventana.destroy).pack(fill="x", padx=40, pady=(16, 0))
 
     # ════════════════════════════════════════════════════════
-    #  PESTAÑA 3 — HISTORIAL DE CIERRES
+    #  PESTAÑA 3 — HISTORIAL CON CALENDARIO
     # ════════════════════════════════════════════════════════
     frame_historial = tk.Frame(area, bg=COLORES["fondo"])
     frames["historial"] = frame_historial
 
-    tk.Label(
-        frame_historial,
-        text="Cierres de caja anteriores",
-        font=FUENTE_TITULO,
-        bg=COLORES["fondo"], fg=COLORES["texto"],
-        anchor="w",
-    ).pack(fill="x", pady=(4, 8))
+    # ── Fila superior: calendario izquierda, resultados derecha ──
+    fila_hist = tk.Frame(frame_historial, bg=COLORES["fondo"])
+    fila_hist.pack(fill="both", expand=True)
 
-    frame_hist_scroll = tk.Frame(frame_historial, bg=COLORES["fondo"])
-    frame_hist_scroll.pack(fill="both", expand=True)
+    # Columna izquierda — calendario
+    col_cal = tk.Frame(fila_hist, bg=COLORES["fondo"])
+    col_cal.pack(side="left", anchor="n", padx=(0, 10))
 
-    sb_hist = tk.Scrollbar(frame_hist_scroll)
+    tk.Label(col_cal, text="Filtrar por fecha:",
+             font=("Arial", 9, "bold"),
+             bg=COLORES["fondo"], fg=COLORES["texto"]).pack(anchor="w")
+
+    lbl_fecha_sel = tk.Label(col_cal, text="Mostrando: todos",
+                             font=("Arial", 8),
+                             bg=COLORES["fondo"], fg=COLORES["primario"])
+    lbl_fecha_sel.pack(anchor="w", pady=(0, 4))
+
+    # Columna derecha — lista de cierres
+    col_lista = tk.Frame(fila_hist, bg=COLORES["fondo"])
+    col_lista.pack(side="left", fill="both", expand=True)
+
+    tk.Label(col_lista, text="Cierres de caja",
+             font=FUENTE_TITULO,
+             bg=COLORES["fondo"], fg=COLORES["texto"],
+             anchor="w").pack(fill="x")
+
+    sb_hist = tk.Scrollbar(col_lista)
     sb_hist.pack(side="right", fill="y")
 
-    txt_historial = tk.Text(
-        frame_hist_scroll,
-        font=FUENTE_NORMAL,
-        bg="white", fg=COLORES["texto"],
-        relief="solid", bd=1, state="disabled",
-        yscrollcommand=sb_hist.set, wrap="word",
-    )
+    txt_historial = tk.Text(col_lista, font=("Arial", 9),
+                            bg="white", fg=COLORES["texto"],
+                            relief="solid", bd=1, state="disabled",
+                            yscrollcommand=sb_hist.set, wrap="word")
     txt_historial.pack(fill="both", expand=True)
     sb_hist.config(command=txt_historial.yview)
 
-    # Etiqueta de total acumulado histórico
-    lbl_acumulado = tk.Label(
-        frame_historial, text="",
-        font=("Arial", 11, "bold"),
-        bg=COLORES["fondo"], fg=COLORES["primario"],
-    )
-    lbl_acumulado.pack(pady=(6, 0))
+    lbl_acumulado = tk.Label(frame_historial, text="",
+                             font=("Arial", 10, "bold"),
+                             bg=COLORES["fondo"], fg=COLORES["primario"])
+    lbl_acumulado.pack(pady=(4, 0))
 
-    def _cargar_historial():
-        """Rellena el historial con todos los cierres guardados."""
-        cierres = cargar_json(RUTA_CIERRES)
+    # Estado del filtro activo (None = mostrar todos)
+    filtro_fecha = [None]
+
+    def _mostrar_cierres(cierres_filtrados, todos):
         txt_historial.config(state="normal")
         txt_historial.delete("1.0", tk.END)
-
-        if not cierres:
-            txt_historial.insert(tk.END, "Aún no hay cierres de caja registrados.")
+        if not cierres_filtrados:
+            txt_historial.insert(tk.END, "No hay cierres para la fecha seleccionada.")
             lbl_acumulado.config(text="")
         else:
-            # Mostrar del más reciente al más antiguo
-            for c in reversed(cierres):
+            for c in reversed(cierres_filtrados):
                 txt_historial.insert(tk.END,
                     f"ID Cierre : {c.get('id', '—')}\n"
                     f"Fecha     : {c.get('fecha', '—')}\n"
                     f"Hora      : {c.get('hora_cierre', '—')}\n"
                     f"Pedidos   : {c.get('num_pedidos', 0)}\n"
                     f"Total     : ${float(c.get('total_ventas', 0)):.2f}\n"
-                    f"{'─' * 42}\n"
+                    f"{'─' * 38}\n"
                 )
-            total_acum = sum(float(c.get("total_ventas", 0)) for c in cierres)
-            lbl_acumulado.config(
-                text=f"Total acumulado (todos los días): ${total_acum:.2f}"
-            )
-
+            total_filtrado = sum(float(c.get("total_ventas", 0)) for c in cierres_filtrados)
+            total_global   = sum(float(c.get("total_ventas", 0)) for c in todos)
+            if filtro_fecha[0]:
+                lbl_acumulado.config(
+                    text=f"Total del día seleccionado: ${total_filtrado:.2f}   "
+                         f"(acumulado global: ${total_global:.2f})")
+            else:
+                lbl_acumulado.config(
+                    text=f"Total acumulado (todos los días): ${total_global:.2f}")
         txt_historial.config(state="disabled")
 
-    # ── Mostrar pestaña inicial y cargar datos ───────────────
+    def _cargar_historial(fecha=None):
+        todos = cargar_json(RUTA_CAJA)
+        if fecha:
+            filtrados = [c for c in todos if c.get("fecha", "") == fecha]
+        else:
+            filtrados = todos
+        _mostrar_cierres(filtrados, todos)
+
+    def _al_seleccionar_fecha(fecha_str):
+        filtro_fecha[0] = fecha_str
+        lbl_fecha_sel.config(text=f"Mostrando: {fecha_str}")
+        _cargar_historial(fecha_str)
+
+    def _mostrar_todos():
+        filtro_fecha[0] = None
+        lbl_fecha_sel.config(text="Mostrando: todos")
+        _cargar_historial()
+
+    # Montar calendario
+    cal = CalendarioSimple(col_cal, on_seleccion=_al_seleccionar_fecha)
+    cal.pack()
+
+    tk.Button(col_cal, text="Ver todos",
+              font=("Arial", 8, "bold"),
+              bg=COLORES["secundario"], fg=COLORES["blanco"],
+              relief="flat", cursor="hand2",
+              command=_mostrar_todos).pack(fill="x", pady=(4, 0))
+
+    # Botón cerrar — pestaña historial
+    tk.Button(frame_historial, text="✖  Cerrar",
+              font=FUENTE_BOTON,
+              bg=COLORES["error"], fg=COLORES["blanco"],
+              relief="flat", pady=6, cursor="hand2",
+              command=ventana.destroy).pack(fill="x", pady=(8, 0))
+
+    # ── Mostrar pestaña inicial ──────────────────────────────
     mostrar_tab("resumen")
