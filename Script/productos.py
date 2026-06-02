@@ -5,9 +5,10 @@
 #    · ver_menu(ventana_padre)      → Botón 1
 #    · administrar(ventana_padre)   → Botón 7
 #
-#  IMPORTANTE: No hay ningún código suelto fuera de funciones.
-#  Todo está encapsulado para que main.py controle cuándo
-#  se abre cada ventana.
+#  CAMBIOS:
+#    · Validación: precio no puede ser negativo ni cero
+#    · Validación: nombre y categoría no pueden estar vacíos
+#    · nombre se obtiene con .get().strip() (bug corregido)
 # ============================================================
 
 import tkinter as tk
@@ -58,14 +59,14 @@ def ver_menu(ventana_padre):
     barra.pack(fill="x")
     barra.pack_propagate(False)
     tk.Label(barra, text="☕  Menú / Carta",
-            font=("Arial", 16, "bold"), bg="#1F4E79", fg="white").pack(expand=True)
+             font=("Arial", 16, "bold"), bg="#1F4E79", fg="white").pack(expand=True)
 
     # ── Tabla ──
     frame = tk.Frame(win, bg="#F5F5F5")
     frame.pack(fill="both", expand=True, padx=20, pady=12)
 
     tabla = ttk.Treeview(frame, columns=("nombre", "categoria", "precio"),
-                        show="headings", height=14)
+                         show="headings", height=14)
     tabla.heading("nombre",    text="Nombre")
     tabla.heading("categoria", text="Categoría")
     tabla.heading("precio",    text="Precio")
@@ -77,15 +78,15 @@ def ver_menu(ventana_padre):
     productos = _cargar_productos()
     if not productos:
         tk.Label(frame, text="No hay productos registrados aún.",
-                font=("Arial", 11), bg="#F5F5F5", fg="#888").pack(pady=10)
+                 font=("Arial", 11), bg="#F5F5F5", fg="#888").pack(pady=10)
     else:
         for p in productos:
             tabla.insert("", tk.END,
-                        values=(p["nombre"], p["categoria"], f"${p['precio']:.2f}"))
+                         values=(p["nombre"], p["categoria"], f"${p['precio']:.2f}"))
 
     tk.Button(win, text="  Cerrar", font=("Arial", 11, "bold"),
-            bg="#CC3300", fg="white", relief="flat", pady=6,
-            cursor="hand2", command=win.destroy).pack(pady=10)
+              bg="#CC3300", fg="white", relief="flat", pady=6,
+              cursor="hand2", command=win.destroy).pack(pady=10)
 
 
 # ============================================================
@@ -96,6 +97,9 @@ def administrar(ventana_padre):
     """
     Abre la ventana completa de administración de productos.
     Permite agregar, editar y eliminar productos del menú.
+    Validaciones:
+      - Nombre y categoría no pueden estar vacíos.
+      - Precio debe ser numérico y mayor que 0 (no se permiten negativos ni cero).
     """
     win = tk.Toplevel(ventana_padre)
     win.title("Administrar Productos — Café Nova")
@@ -109,7 +113,7 @@ def administrar(ventana_padre):
     barra.pack(fill="x")
     barra.pack_propagate(False)
     tk.Label(barra, text="☕  Administrar Productos",
-            font=("Arial", 16, "bold"), bg="#1F4E79", fg="white").pack(expand=True)
+             font=("Arial", 16, "bold"), bg="#1F4E79", fg="white").pack(expand=True)
 
     # ── Formulario ──
     frame_form = tk.Frame(win, bg="#F5F5F5")
@@ -123,9 +127,13 @@ def administrar(ventana_padre):
     entry_categoria = tk.Entry(frame_form, width=25)
     entry_categoria.grid(row=1, column=1)
 
-    tk.Label(frame_form, text="Precio:",    font=("Arial", 12), bg="#F5F5F5").grid(row=2, column=0, padx=10, pady=5)
+    tk.Label(frame_form, text="Precio ($):", font=("Arial", 12), bg="#F5F5F5").grid(row=2, column=0, padx=10, pady=5)
     entry_precio = tk.Entry(frame_form, width=25)
     entry_precio.grid(row=2, column=1)
+
+    # Nota de ayuda para precio
+    tk.Label(frame_form, text="(debe ser mayor que $0.00)",
+             font=("Arial", 9), bg="#F5F5F5", fg="#888").grid(row=2, column=2, padx=6)
 
     # ── Tabla ──
     tabla = ttk.Treeview(win, columns=("Nombre", "Categoria", "Precio"),
@@ -150,18 +158,53 @@ def administrar(ventana_padre):
         entry_categoria.delete(0, tk.END)
         entry_precio.delete(0, tk.END)
 
-    def agregar_producto():
+    def _validar_campos():
+        """
+        Valida nombre, categoría y precio.
+        Retorna (nombre, categoria, precio) si todo es válido,
+        o None si hay algún error (ya muestra el messagebox).
+        """
         nombre    = entry_nombre.get().strip()
         categoria = entry_categoria.get().strip()
-        try:
-            precio = float(entry_precio.get())
-        except ValueError:
-            messagebox.showerror("Error", "El precio debe ser numérico.", parent=win)
-            return
+
         if not nombre or not categoria:
-            messagebox.showwarning("Advertencia", "Completa todos los campos.", parent=win)
+            messagebox.showwarning("Campos vacíos",
+                                   "El nombre y la categoría no pueden estar vacíos.",
+                                   parent=win)
+            return None
+
+        precio_str = entry_precio.get().strip()
+        try:
+            precio = float(precio_str)
+        except ValueError:
+            messagebox.showerror("Precio inválido",
+                                 "El precio debe ser un número (ej: 3.50).",
+                                 parent=win)
+            return None
+
+        if precio <= 0:
+            messagebox.showerror("Precio inválido",
+                                 "El precio debe ser mayor que $0.00.\n"
+                                 "No se permiten valores negativos ni cero.",
+                                 parent=win)
+            return None
+
+        return nombre, categoria, precio
+
+    def agregar_producto():
+        resultado = _validar_campos()
+        if resultado is None:
             return
+        nombre, categoria, precio = resultado
+
         productos = _cargar_productos()
+        # Verificar nombre duplicado
+        if any(p["nombre"].lower() == nombre.lower() for p in productos):
+            messagebox.showwarning("Duplicado",
+                                   f"Ya existe un producto llamado '{nombre}'.",
+                                   parent=win)
+            return
+
         productos.append({"nombre": nombre, "categoria": categoria, "precio": precio})
         _guardar_productos(productos)
         actualizar_tabla()
@@ -180,17 +223,24 @@ def administrar(ventana_padre):
     def editar_producto():
         seleccion = tabla.selection()
         if not seleccion:
-            messagebox.showwarning("Advertencia", "Selecciona un producto.", parent=win)
+            messagebox.showwarning("Sin selección", "Selecciona un producto.", parent=win)
             return
+        resultado = _validar_campos()
+        if resultado is None:
+            return
+        nuevo_nombre, nueva_categoria, nuevo_precio = resultado
+
         nombre_original = tabla.item(seleccion[0], "values")[0]
-        nuevo_nombre    = entry_nombre.get().strip()
-        nueva_categoria = entry_categoria.get().strip()
-        try:
-            nuevo_precio = float(entry_precio.get())
-        except ValueError:
-            messagebox.showerror("Error", "Precio inválido.", parent=win)
-            return
+
         productos = _cargar_productos()
+        # Verificar nombre duplicado solo si cambió el nombre
+        if nuevo_nombre.lower() != nombre_original.lower():
+            if any(p["nombre"].lower() == nuevo_nombre.lower() for p in productos):
+                messagebox.showwarning("Duplicado",
+                                       f"Ya existe un producto llamado '{nuevo_nombre}'.",
+                                       parent=win)
+                return
+
         for p in productos:
             if p["nombre"] == nombre_original:
                 p["nombre"]    = nuevo_nombre
@@ -204,9 +254,14 @@ def administrar(ventana_padre):
     def eliminar_producto():
         seleccion = tabla.selection()
         if not seleccion:
-            messagebox.showwarning("Advertencia", "Selecciona un producto.", parent=win)
+            messagebox.showwarning("Sin selección", "Selecciona un producto.", parent=win)
             return
         nombre    = tabla.item(seleccion[0], "values")[0]
+        confirmar = messagebox.askyesno("Confirmar",
+                                        f"¿Eliminar '{nombre}'?",
+                                        parent=win)
+        if not confirmar:
+            return
         productos = _cargar_productos()
         productos = [p for p in productos if p["nombre"] != nombre]
         _guardar_productos(productos)
@@ -219,13 +274,13 @@ def administrar(ventana_padre):
     frame_botones.pack(pady=10)
 
     tk.Button(frame_botones, text="Agregar",  bg="#4CAF50", fg="white", width=15,
-            command=agregar_producto).grid(row=0, column=0, padx=10)
+              command=agregar_producto).grid(row=0, column=0, padx=10)
     tk.Button(frame_botones, text="Editar",   bg="#2196F3", fg="white", width=15,
-            command=editar_producto).grid(row=0, column=1, padx=10)
+              command=editar_producto).grid(row=0, column=1, padx=10)
     tk.Button(frame_botones, text="Eliminar", bg="#F44336", fg="white", width=15,
-            command=eliminar_producto).grid(row=0, column=2, padx=10)
+              command=eliminar_producto).grid(row=0, column=2, padx=10)
     tk.Button(frame_botones, text="Cerrar",   bg="#CC3300", fg="white", width=15,
-            command=win.destroy).grid(row=0, column=3, padx=10)
+              command=win.destroy).grid(row=0, column=3, padx=10)
 
     tabla.pack(pady=10)
     tabla.bind("<<TreeviewSelect>>", seleccionar_producto)
