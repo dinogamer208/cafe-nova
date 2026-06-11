@@ -9,6 +9,7 @@
 #    · Validación: precio no puede ser negativo ni cero
 #    · Validación: nombre y categoría no pueden estar vacíos
 #    · nombre se obtiene con .get().strip() (bug corregido)
+#    · Campo "cantidad" agregado (stock unitario por producto)
 # ============================================================
 
 import tkinter as tk
@@ -45,11 +46,11 @@ def _guardar_productos(productos):
 def ver_menu(ventana_padre):
     """
     Abre una ventana de solo lectura con el menú actual.
-    El usuario puede ver todos los productos por categoría.
+    Muestra nombre, categoría, precio y cantidad disponible.
     """
     win = tk.Toplevel(ventana_padre)
     win.title("Menú / Carta — Café Nova")
-    win.geometry("600x460")
+    win.geometry("720x460")
     win.resizable(False, False)
     win.config(bg="#F5F5F5")
     win.grab_set()
@@ -65,14 +66,17 @@ def ver_menu(ventana_padre):
     frame = tk.Frame(win, bg="#F5F5F5")
     frame.pack(fill="both", expand=True, padx=20, pady=12)
 
-    tabla = ttk.Treeview(frame, columns=("nombre", "categoria", "precio"),
+    tabla = ttk.Treeview(frame,
+                         columns=("nombre", "categoria", "precio", "cantidad"),
                          show="headings", height=14)
     tabla.heading("nombre",    text="Nombre")
     tabla.heading("categoria", text="Categoría")
     tabla.heading("precio",    text="Precio")
-    tabla.column("nombre",    width=250)
-    tabla.column("categoria", width=180)
+    tabla.heading("cantidad",  text="Cant. disponible")
+    tabla.column("nombre",    width=220)
+    tabla.column("categoria", width=170)
     tabla.column("precio",    width=100, anchor="e")
+    tabla.column("cantidad",  width=120, anchor="center")
     tabla.pack(fill="both", expand=True)
 
     productos = _cargar_productos()
@@ -82,7 +86,10 @@ def ver_menu(ventana_padre):
     else:
         for p in productos:
             tabla.insert("", tk.END,
-                         values=(p["nombre"], p["categoria"], f"${p['precio']:.2f}"))
+                         values=(p["nombre"],
+                                 p["categoria"],
+                                 f"${p['precio']:.2f}",
+                                 p.get("cantidad", 0)))
 
     tk.Button(win, text="  Cerrar", font=("Arial", 11, "bold"),
               bg="#CC3300", fg="white", relief="flat", pady=6,
@@ -99,11 +106,12 @@ def administrar(ventana_padre):
     Permite agregar, editar y eliminar productos del menú.
     Validaciones:
       - Nombre y categoría no pueden estar vacíos.
-      - Precio debe ser numérico y mayor que 0 (no se permiten negativos ni cero).
+      - Precio debe ser numérico y mayor que 0.
+      - Cantidad debe ser un entero >= 0.
     """
     win = tk.Toplevel(ventana_padre)
     win.title("Administrar Productos — Café Nova")
-    win.geometry("850x500")
+    win.geometry("950x540")
     win.resizable(False, False)
     win.config(bg="#F5F5F5")
     win.grab_set()
@@ -130,20 +138,27 @@ def administrar(ventana_padre):
     tk.Label(frame_form, text="Precio ($):", font=("Arial", 12), bg="#F5F5F5").grid(row=2, column=0, padx=10, pady=5)
     entry_precio = tk.Entry(frame_form, width=25)
     entry_precio.grid(row=2, column=1)
-
-    # Nota de ayuda para precio
     tk.Label(frame_form, text="(debe ser mayor que $0.00)",
              font=("Arial", 9), bg="#F5F5F5", fg="#888").grid(row=2, column=2, padx=6)
 
+    tk.Label(frame_form, text="Cantidad:", font=("Arial", 12), bg="#F5F5F5").grid(row=3, column=0, padx=10, pady=5)
+    entry_cantidad = tk.Entry(frame_form, width=25)
+    entry_cantidad.grid(row=3, column=1)
+    tk.Label(frame_form, text="(unidades disponibles, número entero ≥ 0)",
+             font=("Arial", 9), bg="#F5F5F5", fg="#888").grid(row=3, column=2, padx=6)
+
     # ── Tabla ──
-    tabla = ttk.Treeview(win, columns=("Nombre", "Categoria", "Precio"),
+    tabla = ttk.Treeview(win,
+                         columns=("Nombre", "Categoria", "Precio", "Cantidad"),
                          show="headings", height=10)
     tabla.heading("Nombre",    text="Nombre")
     tabla.heading("Categoria", text="Categoría")
     tabla.heading("Precio",    text="Precio")
+    tabla.heading("Cantidad",  text="Cant. disponible")
     tabla.column("Nombre",    width=250)
     tabla.column("Categoria", width=200)
     tabla.column("Precio",    width=100)
+    tabla.column("Cantidad",  width=130, anchor="center")
 
     # ── Funciones internas ──
     def actualizar_tabla():
@@ -151,17 +166,21 @@ def administrar(ventana_padre):
             tabla.delete(fila)
         for p in _cargar_productos():
             tabla.insert("", tk.END,
-                         values=(p["nombre"], p["categoria"], f"${p['precio']:.2f}"))
+                         values=(p["nombre"],
+                                 p["categoria"],
+                                 f"${p['precio']:.2f}",
+                                 p.get("cantidad", 0)))
 
     def limpiar_campos():
         entry_nombre.delete(0, tk.END)
         entry_categoria.delete(0, tk.END)
         entry_precio.delete(0, tk.END)
+        entry_cantidad.delete(0, tk.END)
 
     def _validar_campos():
         """
-        Valida nombre, categoría y precio.
-        Retorna (nombre, categoria, precio) si todo es válido,
+        Valida nombre, categoría, precio y cantidad.
+        Retorna (nombre, categoria, precio, cantidad) si todo es válido,
         o None si hay algún error (ya muestra el messagebox).
         """
         nombre    = entry_nombre.get().strip()
@@ -189,23 +208,34 @@ def administrar(ventana_padre):
                                  parent=win)
             return None
 
-        return nombre, categoria, precio
+        cantidad_str = entry_cantidad.get().strip()
+        try:
+            cantidad = int(cantidad_str)
+            if cantidad < 0:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Cantidad inválida",
+                                 "La cantidad debe ser un número entero mayor o igual a 0.",
+                                 parent=win)
+            return None
+
+        return nombre, categoria, precio, cantidad
 
     def agregar_producto():
         resultado = _validar_campos()
         if resultado is None:
             return
-        nombre, categoria, precio = resultado
+        nombre, categoria, precio, cantidad = resultado
 
         productos = _cargar_productos()
-        # Verificar nombre duplicado
         if any(p["nombre"].lower() == nombre.lower() for p in productos):
             messagebox.showwarning("Duplicado",
                                    f"Ya existe un producto llamado '{nombre}'.",
                                    parent=win)
             return
 
-        productos.append({"nombre": nombre, "categoria": categoria, "precio": precio})
+        productos.append({"nombre": nombre, "categoria": categoria,
+                          "precio": precio, "cantidad": cantidad})
         _guardar_productos(productos)
         actualizar_tabla()
         limpiar_campos()
@@ -219,6 +249,7 @@ def administrar(ventana_padre):
             entry_nombre.insert(0, valores[0])
             entry_categoria.insert(0, valores[1])
             entry_precio.insert(0, valores[2].replace("$", ""))
+            entry_cantidad.insert(0, valores[3])
 
     def editar_producto():
         seleccion = tabla.selection()
@@ -228,12 +259,11 @@ def administrar(ventana_padre):
         resultado = _validar_campos()
         if resultado is None:
             return
-        nuevo_nombre, nueva_categoria, nuevo_precio = resultado
+        nuevo_nombre, nueva_categoria, nuevo_precio, nueva_cantidad = resultado
 
         nombre_original = tabla.item(seleccion[0], "values")[0]
 
         productos = _cargar_productos()
-        # Verificar nombre duplicado solo si cambió el nombre
         if nuevo_nombre.lower() != nombre_original.lower():
             if any(p["nombre"].lower() == nuevo_nombre.lower() for p in productos):
                 messagebox.showwarning("Duplicado",
@@ -246,6 +276,7 @@ def administrar(ventana_padre):
                 p["nombre"]    = nuevo_nombre
                 p["categoria"] = nueva_categoria
                 p["precio"]    = nuevo_precio
+                p["cantidad"]  = nueva_cantidad
         _guardar_productos(productos)
         actualizar_tabla()
         limpiar_campos()
