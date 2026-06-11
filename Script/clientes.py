@@ -22,6 +22,7 @@ from Script.utils import (
     hora_actual,
     fecha_hoy,
     RUTA_CLIENTES,   # Ruta al archivo datos/clientes.json
+    ajustar_ventana,
 )
 
 
@@ -43,9 +44,8 @@ def registrar_cliente(ventana_padre):
     # ── Crear la ventana secundaria ──────────────────────────
     ventana = tk.Toplevel(ventana_padre)
     ventana.title("Clientes — Café Nova")
-    ventana.geometry("520x600")
-    ventana.resizable(False, False)
     ventana.config(bg=COLORES["fondo"])
+    ajustar_ventana(ventana, 520, 600)
 
     # ── Encabezado ───────────────────────────────────────────
     encabezado = tk.Frame(ventana, bg=COLORES["primario"], height=70)
@@ -336,3 +336,77 @@ def registrar_cliente(ventana_padre):
 
     # ── Mostrar pestaña inicial ──────────────────────────────
     mostrar_tab("registrar")
+
+
+# ════════════════════════════════════════════════════════════
+#  FUNCIÓN: enviar_factura
+#  La usa pedidos.py al confirmar un pedido. Envía la factura
+#  por correo, con la factura HTML en el cuerpo y como adjunto.
+#  Lee la config del correo desde datos/config_correo.json
+#  (el Admin la configura desde el botón 8).
+# ════════════════════════════════════════════════════════════
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.application import MIMEApplication
+
+
+def enviar_factura(correo_cliente, asunto, mensaje, es_html=True, adjunto_html=None):
+    """
+    Intenta enviar la factura por correo con smtplib.
+
+    Parámetros:
+        correo_cliente (str):  A quién se le manda la factura.
+        asunto         (str):  El asunto del correo.
+        mensaje        (str):  El cuerpo del correo (HTML o texto).
+        es_html        (bool): True si el cuerpo es HTML (default).
+        adjunto_html   (str):  Si se pasa, se adjunta como factura.html.
+
+    Retorna:
+        bool: True si se envió bien, False si falló.
+    """
+    try:
+        # Leemos la config desde datos/config_correo.json
+        # (el Admin la configura desde el botón 8 "Configuración").
+        from Script.utils import cargar_config_correo
+        config = cargar_config_correo()
+        CORREO        = config["correo"]
+        CLAVE         = config["clave"]
+        SERVIDOR_SMTP = config["servidor"]
+        PUERTO_SMTP   = config["puerto"]
+
+        # Si el Admin no ha configurado el correo, no se puede enviar
+        if not CORREO or not CLAVE:
+            print("No hay correo configurado. El Admin debe ponerlo en Configuración.")
+            return False
+
+        # 1. Sobre multipart (puede llevar cuerpo + adjuntos)
+        sobre = MIMEMultipart()
+        sobre["Subject"] = asunto
+        sobre["From"]    = CORREO
+        sobre["To"]      = correo_cliente
+
+        # 2. Cuerpo del correo (HTML o texto plano)
+        tipo = "html" if es_html else "plain"
+        sobre.attach(MIMEText(mensaje, tipo, "utf-8"))
+
+        # 3. Adjunto opcional (la factura como archivo .html)
+        if adjunto_html is not None:
+            archivo = MIMEApplication(adjunto_html.encode("utf-8"), _subtype="html")
+            archivo.add_header(
+                "Content-Disposition", "attachment", filename="factura.html"
+            )
+            sobre.attach(archivo)
+
+        # 4. Conectar a Gmail y enviar
+        with smtplib.SMTP_SSL(SERVIDOR_SMTP, PUERTO_SMTP) as servidor:
+            servidor.login(CORREO, CLAVE)
+            servidor.sendmail(CORREO, correo_cliente, sobre.as_string())
+
+        return True
+
+    except Exception as e:
+        # Sin internet, contraseña mal, o config incompleta.
+        # El pedido se guarda como pendiente y se reenvía después.
+        print(f"No se pudo enviar el correo: {e}")
+        return False

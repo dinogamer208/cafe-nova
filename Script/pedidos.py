@@ -196,8 +196,25 @@ def tomar_pedido(ventana_padre):
 
     win = tk.Toplevel(ventana_padre)
     win.title("Tomar Pedido - Café Nova")
-    win.geometry("980x780")
-    win.resizable(False, False)
+    # Tamaño ajustado a la pantalla y ventana centrada
+
+    _ap = win.winfo_screenwidth()
+
+    _al = win.winfo_screenheight()
+
+    _w = min(980, int(_ap * 0.90))
+
+    _h = min(780, int(_al * 0.90))
+
+    _x = (_ap - _w) // 2
+
+    _y = (_al - _h) // 2
+
+    win.geometry(f"{_w}x{_h}+{_x}+{_y}")
+
+    win.minsize(min(360, _w), min(400, _h))
+
+    win.resizable(True, True)
     win.config(bg=COLOR_FONDO)
     win.grab_set()
     _encabezado(win, "☕  Tomar Pedido")
@@ -589,8 +606,25 @@ def calcular_total(ventana_padre):
 
     win = tk.Toplevel(ventana_padre)
     win.title("Calcular Total / Factura - Café Nova")
-    win.geometry("700x620")
-    win.resizable(False, False)
+    # Tamaño ajustado a la pantalla y ventana centrada
+
+    _ap = win.winfo_screenwidth()
+
+    _al = win.winfo_screenheight()
+
+    _w = min(700, int(_ap * 0.90))
+
+    _h = min(620, int(_al * 0.90))
+
+    _x = (_ap - _w) // 2
+
+    _y = (_al - _h) // 2
+
+    win.geometry(f"{_w}x{_h}+{_x}+{_y}")
+
+    win.minsize(min(360, _w), min(400, _h))
+
+    win.resizable(True, True)
     win.config(bg=COLOR_FONDO)
     win.grab_set()
     _encabezado(win, "💵  Calcular Total y Factura")
@@ -792,8 +826,25 @@ def calcular_total(ventana_padre):
 def historial(ventana_padre):
     win = tk.Toplevel(ventana_padre)
     win.title("Historial de Pedidos - Café Nova")
-    win.geometry("820x580")
-    win.resizable(False, False)
+    # Tamaño ajustado a la pantalla y ventana centrada
+
+    _ap = win.winfo_screenwidth()
+
+    _al = win.winfo_screenheight()
+
+    _w = min(820, int(_ap * 0.90))
+
+    _h = min(580, int(_al * 0.90))
+
+    _x = (_ap - _w) // 2
+
+    _y = (_al - _h) // 2
+
+    win.geometry(f"{_w}x{_h}+{_x}+{_y}")
+
+    win.minsize(min(360, _w), min(400, _h))
+
+    win.resizable(True, True)
     win.config(bg=COLOR_FONDO)
     win.grab_set()
     _encabezado(win, "📋  Historial de Pedidos")
@@ -918,3 +969,117 @@ def historial(ventana_padre):
 
     tabla_hist.bind("<<TreeviewSelect>>", mostrar_det)
     _btn(win, "✖ Cerrar", win.destroy, color=COLOR_ERROR).pack(pady=10)
+
+
+# ════════════════════════════════════════════════════════════
+#  FUNCIONES DE FACTURA HTML — Agregadas por Estudiante 2
+# ════════════════════════════════════════════════════════════
+#  Para que el Estudiante 3 las use al confirmar un pedido:
+#
+#    from Script.clientes import enviar_factura
+#    html = generar_html_factura(pedido, nombre_cliente)
+#    enviar_factura(
+#        correo_cliente,
+#        "Tu factura - Café Nova",
+#        html,
+#        adjunto_html=html
+#    )
+#
+#  El correo y la clave los configura el Admin desde el botón 8.
+# ════════════════════════════════════════════════════════════
+
+def generar_html_factura(pedido, nombre_cliente="Cliente"):
+    """
+    Arma la factura del pedido como HTML con diseño.
+
+    Espera que el 'pedido' tenga (al menos):
+      - "id"         : ej. "P001"
+      - "fecha"      : ej. "21/05/2026 14:35"
+      - "productos"  : lista de dicts con "nombre" y "precio"
+      - "subtotal", "iva", "total" : números (si no, los calcula)
+
+    Retorna:
+        str: HTML de la factura, listo para mandar por correo.
+    """
+    # Si el pedido ya tiene los totales calculados (que es lo que
+    # hace el Estudiante 3 en su _calcular_totales), los usamos.
+    # Si no, los calculamos a partir de los productos.
+    productos = pedido.get("productos", [])
+
+    if "subtotal" in pedido:
+        subtotal = pedido["subtotal"]
+        iva      = pedido.get("iva", 0)
+        total    = pedido.get("total", subtotal + iva)
+    else:
+        subtotal = sum(p.get("precio", 0) for p in productos)
+        iva      = round(subtotal * 0.13, 2)
+        total    = round(subtotal + iva, 2)
+
+    # Filas de productos
+    filas = ""
+    for p in productos:
+        nombre = p.get("nombre", "—")
+        precio = p.get("precio", 0)
+        filas += (
+            '<tr>'
+            f'<td style="padding:10px 0; color:#333; border-bottom:1px solid #f0f0f0;">{nombre}</td>'
+            f'<td style="padding:10px 0; color:#333; text-align:right; border-bottom:1px solid #f0f0f0;">${precio:.2f}</td>'
+            '</tr>'
+        )
+
+    html = f"""
+    <div style="max-width:480px; margin:0 auto; font-family:Arial,sans-serif;
+                border:1px solid #e8e8e8; border-radius:12px; overflow:hidden;">
+        <div style="background:#1F4E79; padding:24px; text-align:center;">
+            <div style="font-size:22px; color:#fff; font-weight:bold;">Café Nova</div>
+            <div style="font-size:12px; color:#a9c4e0; margin-top:4px;">Factura de compra</div>
+        </div>
+        <div style="padding:18px 24px; border-bottom:1px solid #eee; font-size:13px; color:#444;">
+            <p style="margin:4px 0;"><b>Factura:</b> {pedido.get('id', '—')}</p>
+            <p style="margin:4px 0;"><b>Fecha:</b> {pedido.get('fecha', '—')}</p>
+            <p style="margin:4px 0;"><b>Cliente:</b> {nombre_cliente}</p>
+        </div>
+        <div style="padding:16px 24px;">
+            <table style="width:100%; font-size:14px;">
+                <tr>
+                    <td style="padding:8px 0; color:#888; font-size:12px; border-bottom:2px solid #1F4E79;">Producto</td>
+                    <td style="padding:8px 0; color:#888; font-size:12px; text-align:right; border-bottom:2px solid #1F4E79;">Precio</td>
+                </tr>
+                {filas}
+            </table>
+        </div>
+        <div style="padding:0 24px 16px; font-size:14px; color:#444;">
+            <p style="margin:4px 0; text-align:right;">Subtotal: ${subtotal:.2f}</p>
+            <p style="margin:4px 0; text-align:right;">IVA (13%): ${iva:.2f}</p>
+            <p style="margin:10px 0 0; text-align:right; font-size:16px; color:#1F4E79;"><b>TOTAL: ${total:.2f}</b></p>
+        </div>
+        <div style="background:#f5f5f5; padding:14px; text-align:center; font-size:13px; color:#888;">
+            ¡Gracias por tu compra en Café Nova!
+        </div>
+    </div>
+    """
+    return html
+
+
+def enviar_factura_pedido(pedido, correo_cliente, nombre_cliente="Cliente"):
+    """
+    Envía por correo la factura de un pedido.
+
+    Es una función "todo en uno": genera el HTML y lo manda.
+    El Estudiante 3 la llama al confirmar un pedido, así:
+
+        enviar_factura_pedido(pedido, correo_cliente, nombre_cliente)
+
+    Retorna:
+        bool: True si se envió, False si no (sin internet o sin config).
+    """
+    from Script.clientes import enviar_factura
+
+    html = generar_html_factura(pedido, nombre_cliente)
+    return enviar_factura(
+        correo_cliente,
+        "Tu factura - Café Nova",
+        html,
+        es_html=True,
+        adjunto_html=html,
+    )

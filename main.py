@@ -19,6 +19,7 @@ from Script.utils import (
     FUENTE_NORMAL,
     FUENTE_TITULO,
     FUENTE_BOTON,
+    ajustar_ventana,
 )
 
 # ── Login con roles (lo hizo el Estudiante 2) ──
@@ -44,11 +45,18 @@ from Script.login import mostrar_login, PERMISOS
 
 # Cada módulo se guarda en este diccionario. Si se importó
 # bien, queda el módulo. Si no, queda None.
-modulos = {
-    "productos": None,
-    "pedidos":   None,
-    "clientes":  None,
-    "caja":      None,
+# El type hint le dice a Pylance que el diccionario puede tener
+# módulos o None (los módulos arrancan en None y luego se llenan
+# si la importación funciona).
+from types import ModuleType
+from typing import Optional, Dict
+
+modulos: Dict[str, Optional[ModuleType]] = {
+    "productos":     None,
+    "pedidos":       None,
+    "clientes":      None,
+    "caja":          None,
+    "configuracion": None,
 }
 
 # --- Script/productos.py (Estudiante 3) ---
@@ -76,6 +84,13 @@ except ImportError:
 try:
     from Script import caja
     modulos["caja"] = caja
+except ImportError:
+    pass
+
+# --- Script/configuracion.py (Estudiante 2, solo Admin) ---
+try:
+    from Script import configuracion
+    modulos["configuracion"] = configuracion
 except ImportError:
     pass
 
@@ -296,9 +311,9 @@ def construir_ventana_principal(rol):
     # ── 1. Crear la ventana ──
     ventana = tk.Tk()
     ventana.title("Café Nova — Sistema de Gestión")
-    ventana.geometry("520x680")          # Ancho x alto
-    ventana.resizable(False, False)      # No se puede redimensionar
     ventana.config(bg=COLORES["fondo"])
+    # Se ajusta y centra automáticamente en la pantalla
+    ajustar_ventana(ventana, 520, 680)
 
     # ── 2. Barra de encabezado (azul oscuro) ──
     encabezado = tk.Frame(ventana, bg=COLORES["primario"], height=110)
@@ -320,7 +335,9 @@ def construir_ventana_principal(rol):
             )
             # IMPORTANTE: guardar la referencia o la imagen no se ve.
             # Python "olvida" la imagen si no la guardamos en algún lado.
-            etiqueta_logo.image = logo
+            # (El # type: ignore es para que Pylance no se queje — el
+            # truco de guardar la imagen como atributo es estándar en tkinter.)
+            etiqueta_logo.image = logo  # type: ignore
             etiqueta_logo.pack(pady=10)
         except Exception:
             # Si el PNG está dañado o no se puede leer, usamos texto
@@ -354,6 +371,7 @@ def construir_ventana_principal(rol):
         (5, "Historial de Pedidos",    "pedidos",   "historial"),
         (6, "Control de Caja",         "caja",      "control_caja"),
         (7, "Administrar Productos",   "productos", "administrar"),
+        (8, "⚙ Configuración",         "configuracion", "configuracion"),
     ]
 
     for numero, texto, modulo, funcion in todos_los_botones:

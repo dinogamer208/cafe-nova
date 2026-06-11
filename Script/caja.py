@@ -29,6 +29,7 @@ from Script.utils import (
     hora_actual,
     RUTA_PEDIDOS,   # datos/pedidos.json  — lo escribe el Estudiante 3
     RUTA_CIERRES,   # datos/cierres.json  — donde guardamos los cierres
+    ajustar_ventana,
 )
 
 # Alias para que el código interno sea más claro
@@ -173,9 +174,8 @@ def control_caja(ventana_padre):
 
     ventana = tk.Toplevel(ventana_padre)
     ventana.title("Control de Caja — Café Nova")
-    ventana.geometry("580x660")
-    ventana.resizable(False, False)
     ventana.config(bg=COLORES["fondo"])
+    ajustar_ventana(ventana, 580, 660)
 
     # ── Encabezado ───────────────────────────────────────────
     enc = tk.Frame(ventana, bg=COLORES["primario"], height=70)

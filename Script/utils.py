@@ -13,6 +13,7 @@ RUTA_CLIENTES  = os.path.join(CARPETA_DATOS, "clientes.json")
 RUTA_PEDIDOS   = os.path.join(CARPETA_DATOS, "pedidos.json")
 RUTA_CIERRES   = os.path.join(CARPETA_DATOS, "cierres.json")
 RUTA_USUARIOS  = os.path.join(CARPETA_DATOS, "usuarios.json")
+RUTA_CONFIG_CORREO = os.path.join(CARPETA_DATOS, "config_correo.json")
 
 # ---Colores Para Tkinter---
 COLORES = {
@@ -269,6 +270,102 @@ def calcular_total_con_iva(subtotal, iva=0.13):
         "iva": monto_iva,
         "total": total
     }
+
+# ── FUNCIÓN: ajustar_ventana ─────────────────────────────────
+def ajustar_ventana(ventana, ancho_base, alto_base, redimensionable=True):
+    """
+    Centra una ventana en la pantalla y ajusta su tamaño al monitor.
+
+    Esta función reemplaza el clásico ventana.geometry("520x680") por
+    algo que se adapta a cualquier resolución. Si la pantalla es chica,
+    la ventana se hace más chica; si es grande, se ve proporcionada.
+
+    Parámetros:
+        ventana          (tk.Tk o tk.Toplevel): La ventana a ajustar.
+        ancho_base       (int): Ancho ideal en píxeles (ej. 520).
+        alto_base        (int): Alto ideal en píxeles (ej. 680).
+        redimensionable  (bool): Si el usuario puede arrastrar para
+                                cambiar el tamaño. Default True.
+
+    Cómo funciona:
+      · Si la pantalla es grande, usa el tamaño base.
+      · Si la pantalla es más pequeña que el tamaño base, encoge
+        la ventana al 90% de la pantalla para que SIEMPRE quepa.
+      · Centra la ventana en el monitor automáticamente.
+      · Define un tamaño mínimo razonable.
+    """
+    # Tamaño total de la pantalla del usuario
+    ancho_pantalla = ventana.winfo_screenwidth()
+    alto_pantalla  = ventana.winfo_screenheight()
+
+    # Si el tamaño base es más grande que la pantalla, lo encogemos.
+    # Usamos 90% para dejar un margen del borde de la pantalla.
+    ancho = min(ancho_base, int(ancho_pantalla * 0.90))
+    alto  = min(alto_base,  int(alto_pantalla  * 0.90))
+
+    # Centrar la ventana en la pantalla
+    x = (ancho_pantalla - ancho) // 2
+    y = (alto_pantalla  - alto)  // 2
+
+    # Aplicar tamaño y posición de una vez
+    ventana.geometry(f"{ancho}x{alto}+{x}+{y}")
+
+    # Tamaño mínimo (para que no se pueda achicar hasta ser ilegible)
+    ventana.minsize(min(360, ancho), min(400, alto))
+
+    # Permitir o no redimensionar
+    ventana.resizable(redimensionable, redimensionable)
+
+
+# ── FUNCIÓN: cargar_config_correo ───────────────────────────
+def cargar_config_correo():
+    """
+    Lee la configuración del correo desde datos/config_correo.json.
+
+    Si el archivo no existe, lo crea con valores vacíos (para que
+    el Admin los llene desde la pantalla de Configuración).
+
+    Retorna:
+        dict: Con las claves "correo", "clave", "servidor", "puerto".
+    """
+    config_default = {
+        "correo":   "",
+        "clave":    "",
+        "servidor": "smtp.gmail.com",
+        "puerto":   465,
+    }
+
+    if not os.path.exists(RUTA_CONFIG_CORREO):
+        guardar_json(RUTA_CONFIG_CORREO, config_default)
+        return config_default
+
+    try:
+        with open(RUTA_CONFIG_CORREO, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return config_default
+
+
+# ── FUNCIÓN: guardar_config_correo ──────────────────────────
+def guardar_config_correo(correo, clave):
+    """
+    Guarda el correo y la clave de envío en config_correo.json.
+
+    Parámetros:
+        correo (str): El correo de la cuenta que manda facturas.
+        clave  (str): La contraseña de aplicación de 16 letras.
+
+    Retorna:
+        bool: True si se guardó bien.
+    """
+    config = {
+        "correo":   correo,
+        "clave":    clave,
+        "servidor": "smtp.gmail.com",
+        "puerto":   465,
+    }
+    return guardar_json(RUTA_CONFIG_CORREO, config)
+
 
 # ── BLOQUE DE PRUEBA ─────────────────────────────────────────
 # Este bloque solo se ejecuta si corres utils.py directamente.

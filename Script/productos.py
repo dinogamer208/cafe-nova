@@ -50,8 +50,25 @@ def ver_menu(ventana_padre):
     """
     win = tk.Toplevel(ventana_padre)
     win.title("Menú / Carta — Café Nova")
-    win.geometry("720x460")
-    win.resizable(False, False)
+    # Tamaño ajustado a la pantalla y ventana centrada
+
+    _ap = win.winfo_screenwidth()
+
+    _al = win.winfo_screenheight()
+
+    _w = min(720, int(_ap * 0.90))
+
+    _h = min(460, int(_al * 0.90))
+
+    _x = (_ap - _w) // 2
+
+    _y = (_al - _h) // 2
+
+    win.geometry(f"{_w}x{_h}+{_x}+{_y}")
+
+    win.minsize(min(360, _w), min(400, _h))
+
+    win.resizable(True, True)
     win.config(bg="#F5F5F5")
     win.grab_set()
 
@@ -111,8 +128,25 @@ def administrar(ventana_padre):
     """
     win = tk.Toplevel(ventana_padre)
     win.title("Administrar Productos — Café Nova")
-    win.geometry("950x540")
-    win.resizable(False, False)
+    # Tamaño ajustado a la pantalla y ventana centrada
+
+    _ap = win.winfo_screenwidth()
+
+    _al = win.winfo_screenheight()
+
+    _w = min(950, int(_ap * 0.90))
+
+    _h = min(540, int(_al * 0.90))
+
+    _x = (_ap - _w) // 2
+
+    _y = (_al - _h) // 2
+
+    win.geometry(f"{_w}x{_h}+{_x}+{_y}")
+
+    win.minsize(min(360, _w), min(400, _h))
+
+    win.resizable(True, True)
     win.config(bg="#F5F5F5")
     win.grab_set()
 

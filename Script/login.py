@@ -17,6 +17,7 @@ from tkinter import messagebox
 from Script.utils import (
     COLORES, FUENTE_NORMAL, FUENTE_TITULO, FUENTE_BOTON,
     RUTA_USUARIOS,
+    ajustar_ventana,
 )
 
 
@@ -36,7 +37,7 @@ from Script.utils import (
 #   4 = Registrar Cliente
 # ────────────────────────────────────────────────────────────
 PERMISOS = {
-    "Admin":    [1, 2, 3, 4, 5, 6, 7],
+    "Admin":    [1, 2, 3, 4, 5, 6, 7, 8],   # Ve TODO, incluida Configuración
     "Cliente":  [1],
     "Mesero":   [1, 2],
     "Cajero":   [3, 4, 5],
@@ -123,9 +124,8 @@ def mostrar_login():
 
     ventana = tk.Tk()
     ventana.title("Café Nova — Iniciar Sesión")
-    ventana.geometry("400x560")
-    ventana.resizable(False, False)
     ventana.config(bg=COLORES["fondo"])
+    ajustar_ventana(ventana, 400, 560)
 
     # Forzar que la ventana aparezca al frente (no escondida detrás)
     ventana.lift()
@@ -164,9 +164,8 @@ def mostrar_login():
         # Ventana pequeña encima del login
         cuadro = tk.Toplevel(ventana)
         cuadro.title("Contraseña")
-        cuadro.geometry("320x180")
-        cuadro.resizable(False, False)
         cuadro.config(bg=COLORES["fondo"])
+        ajustar_ventana(cuadro, 320, 180, redimensionable=False)
         cuadro.transient(ventana)   # Queda ligada a la ventana de login
         cuadro.grab_set()           # Bloquea el login hasta cerrar este cuadro
         cuadro.lift()
