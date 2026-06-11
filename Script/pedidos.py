@@ -13,6 +13,7 @@
 #  · Mesas se liberan automáticamente al pagar; historial conserva
 #    el número de mesa.
 #  · Cantidades negativas/cero rechazadas en tomar_pedido.
+#  · Factura, detalle y historial muestran precio unitario por ítem.
 # ============================================================
 
 import tkinter as tk
@@ -127,33 +128,36 @@ def _guardar_factura_txt(pedido):
     mesa_str   = f"Mesa {pedido['mesa']}" if pedido.get("mesa") else "Para llevar"
 
     lineas = [
-        "=" * 46,
-        "        CAFE NOVA - FACTURA",
-        "=" * 46,
+        "=" * 50,
+        "          CAFE NOVA - FACTURA",
+        "=" * 50,
         f"  N Pedido : {pedido['id']}",
         f"  Cliente  : {pedido['cliente']}",
         f"  Mesa     : {mesa_str}",
         f"  Fecha    : {pedido['fecha']}",
         f"  IVA      : {'Sí (13%)' if aplica_iva else 'No aplica'}",
-        "-" * 46,
-        f"  {'PRODUCTO':<25} {'CANT':>4}  {'PRECIO':>8}",
-        "-" * 46,
+        "-" * 50,
+        f"  {'PRODUCTO':<20} {'CANT':>4}  {'P.UNIT':>7}  {'SUBTOTAL':>8}",
+        "-" * 50,
     ]
     for item in pedido["items"]:
-        lineas.append(f"  {item['nombre']:<25} {item['cantidad']:>4}  ${item['subtotal']:>7.2f}")
+        precio_unit = item.get("precio", item["subtotal"] / item["cantidad"])
+        lineas.append(
+            f"  {item['nombre']:<20} {item['cantidad']:>4}  ${precio_unit:>6.2f}  ${item['subtotal']:>7.2f}"
+        )
     lineas += [
-        "-" * 46,
-        f"  {'Subtotal':<30} ${pedido['subtotal']:>7.2f}",
+        "-" * 50,
+        f"  {'Subtotal':<34} ${pedido['subtotal']:>7.2f}",
     ]
     if aplica_iva:
-        lineas.append(f"  {'IVA (13%)':<30} ${pedido['iva']:>7.2f}")
+        lineas.append(f"  {'IVA (13%)':<34} ${pedido['iva']:>7.2f}")
     else:
-        lineas.append(f"  {'IVA':<30} No aplica")
+        lineas.append(f"  {'IVA':<34} No aplica")
     lineas += [
-        f"  {'TOTAL':<30} ${pedido['total']:>7.2f}",
-        "=" * 46,
+        f"  {'TOTAL':<34} ${pedido['total']:>7.2f}",
+        "=" * 50,
         "  Gracias por su visita!",
-        "=" * 46,
+        "=" * 50,
     ]
     with open(ruta, "w", encoding="utf-8") as f:
         f.write("\n".join(lineas))
@@ -652,21 +656,24 @@ def calcular_total(ventana_padre):
             f"Mesa     : {mesa_txt}",
             f"Fecha    : {pedido['fecha']}",
             f"IVA      : {'Sí (13%)' if aplica_iva else 'No aplica'}",
-            "-" * 44,
-            f"{'Producto':<24} {'Cant':>4}  {'Subtotal':>8}",
-            "-" * 44,
+            "-" * 48,
+            f"{'Producto':<20} {'Cant':>4}  {'P.Unit':>7}  {'Subtotal':>8}",
+            "-" * 48,
         ]
         for item in pedido["items"]:
-            lineas.append(f"{item['nombre']:<24} {item['cantidad']:>4}  ${item['subtotal']:>7.2f}")
+            precio_unit = item.get("precio", item["subtotal"] / item["cantidad"])
+            lineas.append(
+                f"{item['nombre']:<20} {item['cantidad']:>4}  ${precio_unit:>6.2f}  ${item['subtotal']:>7.2f}"
+            )
         lineas += [
-            "-" * 44,
-            f"{'Subtotal':<30} ${pedido['subtotal']:>7.2f}",
+            "-" * 48,
+            f"{'Subtotal':<34} ${pedido['subtotal']:>7.2f}",
         ]
         if aplica_iva:
-            lineas.append(f"{'IVA (13%)':<30} ${pedido['iva']:>7.2f}")
+            lineas.append(f"{'IVA (13%)':<34} ${pedido['iva']:>7.2f}")
         else:
-            lineas.append(f"{'IVA':<30} No aplica")
-        lineas.append(f"{'TOTAL A PAGAR':<30} ${pedido['total']:>7.2f}")
+            lineas.append(f"{'IVA':<34} No aplica")
+        lineas.append(f"{'TOTAL A PAGAR':<34} ${pedido['total']:>7.2f}")
         text_detalle.config(state="normal")
         text_detalle.delete("1.0", tk.END)
         text_detalle.insert(tk.END, "\n".join(lineas))
@@ -883,24 +890,27 @@ def historial(ventana_padre):
             f"Cliente  : {pedido['cliente']}   Fecha: {pedido['fecha']}",
             f"Mesa     : {mesa_txt}",
             f"IVA      : {'Sí (13%)' if aplica_iva else 'No aplica'}",
-            "-" * 46,
-            f"{'Producto':<24} {'Cant':>4}  {'Subtotal':>8}",
-            "-" * 46,
+            "-" * 50,
+            f"{'Producto':<20} {'Cant':>4}  {'P.Unit':>7}  {'Subtotal':>8}",
+            "-" * 50,
         ]
         for item in pedido.get("items", []):
-            lineas.append(f"{item['nombre']:<24} {item['cantidad']:>4}  ${item['subtotal']:>7.2f}")
+            precio_unit = item.get("precio", item["subtotal"] / item["cantidad"])
+            lineas.append(
+                f"{item['nombre']:<20} {item['cantidad']:>4}  ${precio_unit:>6.2f}  ${item['subtotal']:>7.2f}"
+            )
         lineas += [
-            "-" * 46,
-            f"{'Subtotal':<30} ${pedido['subtotal']:>7.2f}",
+            "-" * 50,
+            f"{'Subtotal':<34} ${pedido['subtotal']:>7.2f}",
         ]
         if aplica_iva:
-            lineas.append(f"{'IVA (13%)':<30} ${pedido['iva']:>7.2f}")
+            lineas.append(f"{'IVA (13%)':<34} ${pedido['iva']:>7.2f}")
         else:
-            lineas.append(f"{'IVA':<30} No aplica")
-        lineas.append(f"{'TOTAL':<30} ${pedido['total']:>7.2f}")
+            lineas.append(f"{'IVA':<34} No aplica")
+        lineas.append(f"{'TOTAL':<34} ${pedido['total']:>7.2f}")
         if pedido.get("pago_recibido") is not None:
-            lineas.append(f"{'Pago recibido':<30} ${pedido['pago_recibido']:>7.2f}")
-            lineas.append(f"{'Vuelto':<30} ${pedido.get('vuelto', 0):>7.2f}")
+            lineas.append(f"{'Pago recibido':<34} ${pedido['pago_recibido']:>7.2f}")
+            lineas.append(f"{'Vuelto':<34} ${pedido.get('vuelto', 0):>7.2f}")
         text_det.config(state="normal")
         text_det.delete("1.0", tk.END)
         text_det.insert(tk.END, "\n".join(lineas))
