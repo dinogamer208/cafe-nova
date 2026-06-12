@@ -55,7 +55,8 @@ def _pedidos_de_dia(dia):
     con el día indicado en formato DD/MM/YYYY.
     """
     todos = cargar_json(RUTA_PEDIDOS)
-    return [p for p in todos if _solo_fecha(p.get("fecha", "")) == dia]
+    return [p for p in todos if _solo_fecha(p.get("fecha", "")) == dia
+            and p.get("estado") == "pagado"]
 
 
 def _pedidos_de_hoy():
