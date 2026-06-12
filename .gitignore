@@ -27,3 +27,11 @@ Thumbs.db
 # --- Carpetas de editores ---
 .vscode/
 .idea/
+
+# --- PyInstaller ---
+build/
+dist/
+*.spec
+
+# --- Carpeta duplicada ---
+Café nova/
