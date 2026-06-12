@@ -8,6 +8,8 @@
 #  · tomar_pedido: selector de mesa (1-5), estado de mesas,
 #    mini-historial de pedidos pendientes editables (ahora a la
 #    DERECHA del menú disponible), botones siempre visibles.
+#  · tomar_pedido: botón "Para llevar" (sin mesa, ilimitado).
+#  · tomar_pedido: desplegable para seleccionar cliente registrado.
 #  · calcular_total: campo "pago recibido" y cálculo de vuelto.
 #  · historial: columna de mesa, filtro por mesa.
 #  · Mesas se liberan automáticamente al pagar; historial conserva
@@ -28,6 +30,7 @@ from email.mime.multipart import MIMEMultipart
 RUTA_PRODUCTOS = os.path.join("datos", "productos.json")
 RUTA_PEDIDOS   = os.path.join("datos", "pedidos.json")
 RUTA_MESAS     = os.path.join("datos", "mesas.json")
+RUTA_CLIENTES  = os.path.join("datos", "clientes.json")
 
 # ── Constantes ─────────────────────────────────────────────
 TOTAL_MESAS = 5
@@ -230,7 +233,7 @@ def tomar_pedido(ventana_padre):
     frame_cabecera = tk.Frame(win, bg=COLOR_FONDO, bd=1, relief="groove")
     frame_cabecera.pack(fill="x", padx=20, pady=(10, 4))
 
-    # ── Fila 1: Mesa ──
+    # ── Fila 1: Mesa + Para llevar ──
     frame_mesa = tk.Frame(frame_cabecera, bg=COLOR_FONDO)
     frame_mesa.pack(fill="x", padx=10, pady=(8, 4))
 
@@ -243,7 +246,16 @@ def tomar_pedido(ventana_padre):
         estado = _cargar_mesas().get(str(numero), "libre")
         return COLOR_OCUPADA if estado == "ocupada" else COLOR_LIBRE
 
+    # 0 = sin mesa seleccionada, -1 = Para llevar
     mesa_seleccionada = tk.IntVar(value=0)
+    btn_para_llevar_ref = [None]   # referencia para poder resaltarlo
+
+    def _deseleccionar_todos():
+        """Quita el relieve de todos los botones de mesa y Para llevar."""
+        for n, b in botones_mesa.items():
+            b.config(relief="flat", bd=1, bg=_color_mesa(n))
+        if btn_para_llevar_ref[0]:
+            btn_para_llevar_ref[0].config(relief="flat", bd=1, bg=COLOR_SECUNDARIO)
 
     def seleccionar_mesa(num):
         estado = _cargar_mesas().get(str(num), "libre")
@@ -253,12 +265,14 @@ def tomar_pedido(ventana_padre):
                 "Puedes editar su pedido desde el panel de la derecha.",
                 parent=win)
             return
+        _deseleccionar_todos()
         mesa_seleccionada.set(num)
-        for n, b in botones_mesa.items():
-            if n == num:
-                b.config(relief="sunken", bd=3, bg=COLOR_LIBRE)
-            else:
-                b.config(relief="flat", bd=1, bg=_color_mesa(n))
+        botones_mesa[num].config(relief="sunken", bd=3, bg=COLOR_LIBRE)
+
+    def seleccionar_para_llevar():
+        _deseleccionar_todos()
+        mesa_seleccionada.set(-1)
+        btn_para_llevar_ref[0].config(relief="sunken", bd=3, bg=COLOR_PRIMARIO)
 
     frame_botones_mesa = tk.Frame(frame_mesa, bg=COLOR_FONDO)
     frame_botones_mesa.pack(side="left", padx=(12, 0))
@@ -274,19 +288,52 @@ def tomar_pedido(ventana_padre):
         b.pack(side="left", padx=4)
         botones_mesa[i] = b
 
+    # Botón Para llevar
+    btn_pl = tk.Button(frame_botones_mesa,
+                       text="🥡 Para llevar",
+                       font=("Arial", 10, "bold"),
+                       bg=COLOR_SECUNDARIO, fg=COLOR_BLANCO,
+                       width=12, relief="flat", cursor="hand2",
+                       command=seleccionar_para_llevar)
+    btn_pl.pack(side="left", padx=(12, 4))
+    btn_para_llevar_ref[0] = btn_pl
+
     tk.Label(frame_mesa, text="  ● Libre", font=("Arial", 9),
              bg=COLOR_FONDO, fg=COLOR_LIBRE).pack(side="left", padx=(20, 0))
     tk.Label(frame_mesa, text="  ● Ocupada", font=("Arial", 9),
              bg=COLOR_FONDO, fg=COLOR_OCUPADA).pack(side="left")
 
-    # ── Fila 2: Cliente + IVA ──
+    # ── Fila 2: Cliente (desplegable + texto libre) + IVA ──
     frame_cli_iva = tk.Frame(frame_cabecera, bg=COLOR_FONDO)
     frame_cli_iva.pack(fill="x", padx=10, pady=(4, 8))
 
     tk.Label(frame_cli_iva, text="Cliente:", font=FUENTE_NORMAL,
              bg=COLOR_FONDO).pack(side="left")
-    entry_cliente = tk.Entry(frame_cli_iva, width=26, font=FUENTE_NORMAL)
-    entry_cliente.pack(side="left", padx=(6, 20))
+
+    # Cargar clientes registrados para el desplegable
+    def _nombres_clientes():
+        clientes = _cargar(RUTA_CLIENTES)
+        return [c.get("nombre", "") for c in clientes if c.get("nombre")]
+
+    entry_cliente = tk.Entry(frame_cli_iva, width=22, font=FUENTE_NORMAL)
+    entry_cliente.pack(side="left", padx=(6, 4))
+
+    nombres = _nombres_clientes()
+    combo_cliente = ttk.Combobox(frame_cli_iva,
+                                  values=nombres,
+                                  width=22,
+                                  font=FUENTE_NORMAL,
+                                  state="readonly")
+    combo_cliente.set("— Clientes registrados —")
+    combo_cliente.pack(side="left", padx=(0, 16))
+
+    def _al_elegir_cliente(event):
+        nombre = combo_cliente.get()
+        if nombre and nombre != "— Clientes registrados —":
+            entry_cliente.delete(0, tk.END)
+            entry_cliente.insert(0, nombre)
+
+    combo_cliente.bind("<<ComboboxSelected>>", _al_elegir_cliente)
 
     var_iva = tk.BooleanVar(value=True)
     tk.Checkbutton(frame_cli_iva, text="Aplicar IVA (13%)",
@@ -496,14 +543,16 @@ def tomar_pedido(ventana_padre):
         mesa_num = pedido.get("mesa")
         if mesa_num:
             mesa_seleccionada.set(mesa_num)
-            for n, b in botones_mesa.items():
-                b.config(relief="sunken" if n == mesa_num else "flat",
-                         bd=3 if n == mesa_num else 1,
-                         bg=_color_mesa(n))
+            _deseleccionar_todos()
+            botones_mesa[mesa_num].config(relief="sunken", bd=3, bg=_color_mesa(mesa_num))
+        else:
+            # Era para llevar
+            seleccionar_para_llevar()
 
         actualizar_tabla_carrito()
+        mesa_txt = f"Mesa {mesa_num}" if mesa_num else "Para llevar"
         lbl_edit_modo.config(
-            text=f"✏  Editando {ped_id} — Mesa {mesa_num or '—'} — {pedido['cliente']}")
+            text=f"✏  Editando {ped_id} — {mesa_txt} — {pedido['cliente']}")
 
     tabla_pend.bind("<<TreeviewSelect>>", cargar_pedido_para_editar)
     cargar_pendientes()
@@ -519,11 +568,15 @@ def tomar_pedido(ventana_padre):
             messagebox.showwarning("Campo vacío", "Ingresa el nombre del cliente.", parent=win)
             return
         if mesa_num == 0:
-            messagebox.showwarning("Sin mesa", "Selecciona una mesa antes de confirmar.", parent=win)
+            messagebox.showwarning("Sin mesa",
+                "Selecciona una mesa o elige 'Para llevar'.", parent=win)
             return
         if not carrito:
             messagebox.showwarning("Carrito vacío", "Agrega al menos un producto.", parent=win)
             return
+
+        # Para llevar: mesa = None en el JSON
+        mesa_real = None if mesa_num == -1 else mesa_num
 
         subtotal   = sum(i["subtotal"] for i in carrito)
         datos      = _calcular_totales(subtotal, var_iva.get())
@@ -538,7 +591,7 @@ def tomar_pedido(ventana_padre):
             for p in pedidos:
                 if p["id"] == ped_original["id"]:
                     p["cliente"]    = cliente
-                    p["mesa"]       = mesa_num
+                    p["mesa"]       = mesa_real
                     p["items"]      = carrito.copy()
                     p["subtotal"]   = datos["subtotal"]
                     p["iva"]        = datos["iva"]
@@ -546,27 +599,29 @@ def tomar_pedido(ventana_padre):
                     p["aplica_iva"] = aplica_iva
                     break
 
-            if mesa_anterior and mesa_anterior != mesa_num:
+            if mesa_anterior and mesa_anterior != mesa_real:
                 _liberar_mesa(mesa_anterior)
-            _ocupar_mesa(mesa_num)
+            if mesa_real:
+                _ocupar_mesa(mesa_real)
             _guardar(RUTA_PEDIDOS, pedidos)
 
+            mesa_txt = f"Mesa {mesa_real}" if mesa_real else "Para llevar"
             messagebox.showinfo("Pedido actualizado",
                 f"Pedido {ped_original['id']} actualizado.\n"
-                f"Mesa {mesa_num} — {cliente}\nTotal: ${datos['total']:.2f}",
+                f"{mesa_txt} — {cliente}\nTotal: ${datos['total']:.2f}",
                 parent=win)
         else:
             # ── MODO NUEVO ──
-            if not _mesa_esta_libre(mesa_num):
+            if mesa_real and not _mesa_esta_libre(mesa_real):
                 messagebox.showwarning("Mesa ocupada",
-                    f"La Mesa {mesa_num} ya está ocupada.", parent=win)
+                    f"La Mesa {mesa_real} ya está ocupada.", parent=win)
                 return
 
             nuevo_id = _generar_id(pedidos, "PED")
             pedidos.append({
                 "id":         nuevo_id,
                 "cliente":    cliente,
-                "mesa":       mesa_num,
+                "mesa":       mesa_real,
                 "fecha":      _hora_actual(),
                 "items":      carrito.copy(),
                 "subtotal":   datos["subtotal"],
@@ -575,12 +630,14 @@ def tomar_pedido(ventana_padre):
                 "aplica_iva": aplica_iva,
                 "estado":     "pendiente",
             })
-            _ocupar_mesa(mesa_num)
+            if mesa_real:
+                _ocupar_mesa(mesa_real)
             _guardar(RUTA_PEDIDOS, pedidos)
 
+            mesa_txt = f"Mesa {mesa_real}" if mesa_real else "Para llevar"
             messagebox.showinfo("Pedido guardado",
                 f"Pedido {nuevo_id} registrado.\n"
-                f"Mesa {mesa_num} — {cliente}\nTotal: ${datos['total']:.2f}",
+                f"{mesa_txt} — {cliente}\nTotal: ${datos['total']:.2f}",
                 parent=win)
 
         win.destroy()
