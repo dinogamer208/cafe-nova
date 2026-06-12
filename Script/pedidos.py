@@ -883,7 +883,16 @@ def calcular_total(ventana_padre):
             _liberar_mesa(pedido["mesa"])
 
         correo     = entry_correo.get().strip()
-        msg_correo = (f"\n\nFactura 'enviada' a: {correo}\n(simulación)" if correo else "")
+        msg_correo = ""
+        if correo:
+            try:
+                enviado = enviar_factura_pedido(pedido, correo, pedido.get("cliente", "Cliente"))
+                if enviado:
+                    msg_correo = f"\n\n✉ Factura enviada a: {correo}"
+                else:
+                    msg_correo = "\n\n⚠ No se pudo enviar.\nVerifica la config en Configuración (Admin)."
+            except Exception as e:
+                msg_correo = f"\n\n⚠ Error al enviar:\n{e}"
         mesa_txt   = f"Mesa {pedido['mesa']}" if pedido.get("mesa") else "—"
         messagebox.showinfo("Factura generada",
             f"✔ Factura generada correctamente.\n\n"
@@ -1089,7 +1098,7 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
     # Si el pedido ya tiene los totales calculados (que es lo que
     # hace el Estudiante 3 en su _calcular_totales), los usamos.
     # Si no, los calculamos a partir de los productos.
-    productos = pedido.get("productos", [])
+    productos = pedido.get("items", pedido.get("productos", []))
 
     if "subtotal" in pedido:
         subtotal = pedido["subtotal"]
@@ -1104,12 +1113,17 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
     # Producto | Cant | P. unit | Subtotal
     filas = ""
     for p in productos:
-        nombre = p.get("nombre", "—")
-        precio = p.get("precio", 0)
+        nombre        = p.get("nombre", "—")
+        cantidad      = p.get("cantidad", 1)
+        precio        = p.get("precio", 0)
+        subtotal_item = round(precio * cantidad, 2)
+        td = "padding:10px 6px; color:#333; border-bottom:1px solid #f0f0f0;"
         filas += (
             '<tr>'
-            f'<td style="padding:10px 0; color:#333; border-bottom:1px solid #f0f0f0;">{nombre} x{cantidad}</td>'
-            f'<td style="padding:10px 0; color:#333; text-align:right; border-bottom:1px solid #f0f0f0;">${subtotal_item:.2f}</td>'
+            f'<td style="{td}">{nombre}</td>'
+            f'<td style="{td} text-align:center;">{cantidad}</td>'
+            f'<td style="{td} text-align:right;">${precio:.2f}</td>'
+            f'<td style="{td} text-align:right;">${subtotal_item:.2f}</td>'
             '</tr>'
         )
 
@@ -1151,23 +1165,47 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
 
 def enviar_factura_pedido(pedido, correo_cliente, nombre_cliente="Cliente"):
     """
-    Envía por correo la factura de un pedido.
-
-    Es una función "todo en uno": genera el HTML y lo manda.
-    El Estudiante 3 la llama al confirmar un pedido, así:
-
-        enviar_factura_pedido(pedido, correo_cliente, nombre_cliente)
-
-    Retorna:
-        bool: True si se envió, False si no (sin internet o sin config).
+    Envía por correo la factura HTML del pedido usando smtplib directo.
+    Retorna True si se envió, False si falló.
     """
-    from Script.clientes import enviar_factura
+    import smtplib
+    from email.mime.text import MIMEText
+    from email.mime.multipart import MIMEMultipart
+    from email.mime.application import MIMEApplication
+    from Script.utils import cargar_config_correo
 
-    html = generar_html_factura(pedido, nombre_cliente)
-    return enviar_factura(
-        correo_cliente,
-        "Tu factura - Café Nova",
-        html,
-        es_html=True,
-        adjunto_html=html,
-    )
+    try:
+        cfg       = cargar_config_correo()
+        remitente = cfg.get("correo", "")
+        clave     = cfg.get("clave", "")
+        servidor  = cfg.get("servidor", "smtp.gmail.com")
+        puerto    = int(cfg.get("puerto", 465))
+
+        if not remitente or not clave:
+            return False
+
+        html = generar_html_factura(pedido, nombre_cliente)
+
+        sobre = MIMEMultipart("mixed")
+        sobre["From"]    = remitente
+        sobre["To"]      = correo_cliente
+        sobre["Subject"] = f"Tu factura - Café Nova ({pedido.get('id','—')})"
+
+        # Cuerpo HTML
+        sobre.attach(MIMEText(html, "html", "utf-8"))
+
+        # Adjunto HTML
+        adjunto = MIMEApplication(html.encode("utf-8"), _subtype="html")
+        adjunto.add_header("Content-Disposition", "attachment",
+                           filename=f"factura_{pedido.get('id','pedido')}.html")
+        sobre.attach(adjunto)
+
+        with smtplib.SMTP_SSL(servidor, puerto) as srv:
+            srv.login(remitente, clave)
+            srv.sendmail(remitente, correo_cliente, sobre.as_string())
+
+        return True
+
+    except Exception as e:
+        print(f"[enviar_factura_pedido] Error: {e}")
+        return False
