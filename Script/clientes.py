@@ -6,7 +6,7 @@
 # ============================================================
 
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import ttk, messagebox
 
 # Importamos las herramientas base que ya hizo el Estudiante 2
 from Script.utils import (
@@ -22,7 +22,6 @@ from Script.utils import (
     hora_actual,
     fecha_hoy,
     RUTA_CLIENTES,   # Ruta al archivo datos/clientes.json
-    ajustar_ventana,
 )
 
 
@@ -44,8 +43,9 @@ def registrar_cliente(ventana_padre):
     # ── Crear la ventana secundaria ──────────────────────────
     ventana = tk.Toplevel(ventana_padre)
     ventana.title("Clientes — Café Nova")
+    ventana.geometry("630x600")
+    ventana.resizable(False, False)
     ventana.config(bg=COLORES["fondo"])
-    ajustar_ventana(ventana, 520, 600)
 
     # ── Encabezado ───────────────────────────────────────────
     encabezado = tk.Frame(ventana, bg=COLORES["primario"], height=70)
@@ -257,29 +257,35 @@ def registrar_cliente(ventana_padre):
     )
     entrada_busqueda.pack(side="left", fill="x", expand=True, ipady=5)
 
-    # ── Área de resultados (texto con scrollbar) ─────────────
+    # ── Área de resultados (tabla seleccionable) ─────────────
     frame_scroll = tk.Frame(frame_buscar, bg=COLORES["fondo"])
     frame_scroll.pack(fill="both", expand=True, pady=(10, 0))
 
     scrollbar = tk.Scrollbar(frame_scroll)
     scrollbar.pack(side="right", fill="y")
 
-    lista_resultados = tk.Text(
+    tabla_resultados = ttk.Treeview(
         frame_scroll,
-        font=FUENTE_NORMAL,
-        bg="white",
-        fg=COLORES["texto"],
-        relief="solid",
-        bd=1,
-        state="disabled",         # Solo lectura
+        columns=("id", "nombre", "correo", "telefono", "registro"),
+        show="headings",
+        selectmode="browse",
         yscrollcommand=scrollbar.set,
-        wrap="word",
     )
-    lista_resultados.pack(fill="both", expand=True)
-    scrollbar.config(command=lista_resultados.yview)
+    tabla_resultados.heading("id",       text="ID")
+    tabla_resultados.heading("nombre",   text="Nombre")
+    tabla_resultados.heading("correo",   text="Correo")
+    tabla_resultados.heading("telefono", text="Teléfono")
+    tabla_resultados.heading("registro", text="Registro")
+    tabla_resultados.column("id",       width=55,  anchor="center")
+    tabla_resultados.column("nombre",   width=130)
+    tabla_resultados.column("correo",   width=160)
+    tabla_resultados.column("telefono", width=90)
+    tabla_resultados.column("registro", width=90,  anchor="center")
+    tabla_resultados.pack(fill="both", expand=True)
+    scrollbar.config(command=tabla_resultados.yview)
 
     def buscar():
-        """Filtra clientes por nombre o correo y muestra los resultados."""
+        """Filtra clientes por nombre o correo y los muestra en la tabla."""
         termino = entrada_busqueda.get().strip().lower()
         clientes = cargar_json(RUTA_CLIENTES)
 
@@ -292,23 +298,18 @@ def registrar_cliente(ventana_padre):
         else:
             encontrados = clientes  # Sin filtro → mostrar todos
 
-        lista_resultados.config(state="normal")
-        lista_resultados.delete("1.0", tk.END)
+        # Limpiar tabla
+        for fila in tabla_resultados.get_children():
+            tabla_resultados.delete(fila)
 
-        if not encontrados:
-            lista_resultados.insert(tk.END, "No se encontraron clientes.")
-        else:
-            for c in encontrados:
-                lista_resultados.insert(tk.END,
-                    f"ID: {c.get('id', '—')}\n"
-                    f"Nombre:   {c.get('nombre', '—')}\n"
-                    f"Correo:   {c.get('correo', '—')}\n"
-                    f"Teléfono: {c.get('telefono', '—')}\n"
-                    f"Registro: {c.get('fecha_registro', '—')}\n"
-                    f"{'─' * 40}\n"
-                )
-
-        lista_resultados.config(state="disabled")
+        for c in encontrados:
+            tabla_resultados.insert("", tk.END, iid=c.get("id"), values=(
+                c.get("id", "—"),
+                c.get("nombre", "—"),
+                c.get("correo", "—"),
+                c.get("telefono", "—"),
+                c.get("fecha_registro", "—"),
+            ))
 
     tk.Button(
         fila_busqueda,
@@ -325,6 +326,59 @@ def registrar_cliente(ventana_padre):
     # Buscar también al presionar Enter
     entrada_busqueda.bind("<Return>", lambda e: buscar())
 
+    # ── Eliminar cliente seleccionado ────────────────────────
+    etiqueta_estado_buscar = tk.Label(
+        frame_buscar, text="",
+        font=FUENTE_NORMAL, bg=COLORES["fondo"],
+    )
+    etiqueta_estado_buscar.pack(pady=(6, 0))
+
+    def eliminar_cliente_seleccionado():
+        seleccion = tabla_resultados.selection()
+        if not seleccion:
+            etiqueta_estado_buscar.config(
+                text="⚠ Selecciona un cliente de la lista para eliminar.",
+                fg="red",
+            )
+            return
+
+        id_cliente = seleccion[0]
+        clientes = cargar_json(RUTA_CLIENTES)
+        cliente = next((c for c in clientes if c.get("id") == id_cliente), None)
+
+        if cliente is None:
+            etiqueta_estado_buscar.config(
+                text="⚠ El cliente ya no existe.", fg="red",
+            )
+            return
+
+        confirmar = messagebox.askyesno(
+            "Confirmar eliminación",
+            f"¿Eliminar al cliente '{cliente.get('nombre', '—')}' "
+            f"(ID {id_cliente})?\n\nEsta acción no se puede deshacer.",
+            parent=ventana,
+        )
+        if not confirmar:
+            return
+
+        clientes = [c for c in clientes if c.get("id") != id_cliente]
+        guardar_json(RUTA_CLIENTES, clientes)
+
+        tabla_resultados.delete(seleccion[0])
+        etiqueta_estado_buscar.config(
+            text=f"✓ Cliente '{cliente.get('nombre', '—')}' eliminado.",
+            fg="green",
+        )
+
+    tk.Button(
+        frame_buscar,
+        text="🗑  Eliminar seleccionado",
+        font=FUENTE_BOTON,
+        bg=COLORES["error"], fg=COLORES["blanco"],
+        relief="flat", padx=12, pady=6, cursor="hand2",
+        command=eliminar_cliente_seleccionado,
+    ).pack(fill="x", pady=(6, 0))
+
     tk.Button(
         frame_buscar,
         text="✖  Cerrar",
@@ -336,77 +390,3 @@ def registrar_cliente(ventana_padre):
 
     # ── Mostrar pestaña inicial ──────────────────────────────
     mostrar_tab("registrar")
-
-
-# ════════════════════════════════════════════════════════════
-#  FUNCIÓN: enviar_factura
-#  La usa pedidos.py al confirmar un pedido. Envía la factura
-#  por correo, con la factura HTML en el cuerpo y como adjunto.
-#  Lee la config del correo desde datos/config_correo.json
-#  (el Admin la configura desde el botón 8).
-# ════════════════════════════════════════════════════════════
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from email.mime.application import MIMEApplication
-
-
-def enviar_factura(correo_cliente, asunto, mensaje, es_html=True, adjunto_html=None):
-    """
-    Intenta enviar la factura por correo con smtplib.
-
-    Parámetros:
-        correo_cliente (str):  A quién se le manda la factura.
-        asunto         (str):  El asunto del correo.
-        mensaje        (str):  El cuerpo del correo (HTML o texto).
-        es_html        (bool): True si el cuerpo es HTML (default).
-        adjunto_html   (str):  Si se pasa, se adjunta como factura.html.
-
-    Retorna:
-        bool: True si se envió bien, False si falló.
-    """
-    try:
-        # Leemos la config desde datos/config_correo.json
-        # (el Admin la configura desde el botón 8 "Configuración").
-        from Script.utils import cargar_config_correo
-        config = cargar_config_correo()
-        CORREO        = config["correo"]
-        CLAVE         = config["clave"]
-        SERVIDOR_SMTP = config["servidor"]
-        PUERTO_SMTP   = config["puerto"]
-
-        # Si el Admin no ha configurado el correo, no se puede enviar
-        if not CORREO or not CLAVE:
-            print("No hay correo configurado. El Admin debe ponerlo en Configuración.")
-            return False
-
-        # 1. Sobre multipart (puede llevar cuerpo + adjuntos)
-        sobre = MIMEMultipart()
-        sobre["Subject"] = asunto
-        sobre["From"]    = CORREO
-        sobre["To"]      = correo_cliente
-
-        # 2. Cuerpo del correo (HTML o texto plano)
-        tipo = "html" if es_html else "plain"
-        sobre.attach(MIMEText(mensaje, tipo, "utf-8"))
-
-        # 3. Adjunto opcional (la factura como archivo .html)
-        if adjunto_html is not None:
-            archivo = MIMEApplication(adjunto_html.encode("utf-8"), _subtype="html")
-            archivo.add_header(
-                "Content-Disposition", "attachment", filename="factura.html"
-            )
-            sobre.attach(archivo)
-
-        # 4. Conectar a Gmail y enviar
-        with smtplib.SMTP_SSL(SERVIDOR_SMTP, PUERTO_SMTP) as servidor:
-            servidor.login(CORREO, CLAVE)
-            servidor.sendmail(CORREO, correo_cliente, sobre.as_string())
-
-        return True
-
-    except Exception as e:
-        # Sin internet, contraseña mal, o config incompleta.
-        # El pedido se guarda como pendiente y se reenvía después.
-        print(f"No se pudo enviar el correo: {e}")
-        return False
