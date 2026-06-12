@@ -4,7 +4,7 @@ Sistema de escritorio en **Python + tkinter** para una cafetería.
 Permite ver el menú, tomar pedidos, registrar clientes, generar facturas,
 enviarlas por correo y llevar el control de caja del día.
 
-> Proyecto de equipo — 5 integrantes · Python 2026
+> Proyecto de equipo — 6 integrantes · Python 2026
 
 ---
 
