@@ -190,6 +190,18 @@ def configuracion(ventana_padre):
     entrada_repetir = tk.Entry(frame_claves, font=FUENTE_NORMAL, relief="solid", bd=1, show="*")
     entrada_repetir.pack(fill="x", ipady=5)
 
+    # Checkbox para mostrar/ocultar las contraseñas mientras se escriben
+    ver_clave_rol = tk.BooleanVar(value=False)
+    def alternar_clave_rol():
+        modo = "" if ver_clave_rol.get() else "*"
+        entrada_nueva.config(show=modo)
+        entrada_repetir.config(show=modo)
+    tk.Checkbutton(
+        frame_claves, text="Mostrar contraseña", variable=ver_clave_rol,
+        bg=COLORES["fondo"], fg=COLORES["texto"], font=("Arial", 9),
+        activebackground=COLORES["fondo"], command=alternar_clave_rol,
+    ).pack(anchor="w", pady=(4, 0))
+
     estado_clave = tk.Label(
         frame_claves, text="", font=FUENTE_NORMAL, bg=COLORES["fondo"],
     )
@@ -232,6 +244,16 @@ def configuracion(ventana_padre):
         relief="flat", padx=20, pady=10, cursor="hand2",
         command=guardar_clave,
     ).pack(fill="x", pady=(14, 0))
+
+    # ── Botón Cerrar (siempre visible, fuera de las pestañas) ──
+    tk.Button(
+        ventana, text="✖  Cerrar",
+        font=FUENTE_BOTON,
+        bg=COLORES["error"], fg=COLORES["blanco"],
+        activebackground=COLORES["primario"], activeforeground=COLORES["blanco"],
+        relief="flat", pady=8, cursor="hand2",
+        command=ventana.destroy,
+    ).pack(fill="x", padx=20, pady=(0, 14))
 
     # ── Mostrar pestaña inicial ──
     mostrar_tab("correo")

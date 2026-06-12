@@ -13,6 +13,8 @@
 # ============================================================
 
 import tkinter as tk
+import csv
+import os
 from tkinter import messagebox
 from datetime import datetime
 import calendar
@@ -87,6 +89,70 @@ def _resumen_productos(pedidos):
 def _esta_cerrada_hoy(cierres):
     hoy = fecha_hoy()
     return any(c.get("fecha", "") == hoy for c in cierres)
+
+
+# ════════════════════════════════════════════════════════════
+#  FUNCIÓN: _exportar_cierre_csv
+#  Guarda el cierre del día como archivo CSV (Excel lo abre directo).
+#  No requiere instalar nada — csv viene con Python.
+# ════════════════════════════════════════════════════════════
+def _exportar_cierre_csv(cierre, pedidos):
+    """
+    Crea un archivo CSV en datos/cierres_excel/ con el detalle del cierre.
+
+    El archivo se llama "cierre_DD-MM-YYYY.csv" (ej. cierre_11-06-2026.csv).
+    Excel y Google Sheets lo abren con doble clic.
+
+    Parámetros:
+        cierre  (dict): El cierre que se acaba de guardar.
+        pedidos (list): Lista de los pedidos del día.
+
+    Retorna:
+        str: Ruta del archivo creado. None si falló.
+    """
+    try:
+        # Carpeta donde guardar los CSV (la crea si no existe)
+        carpeta = os.path.join("datos", "cierres_excel")
+        os.makedirs(carpeta, exist_ok=True)
+
+        # Nombre del archivo: cierre_11-06-2026.csv
+        fecha_archivo = cierre["fecha"].replace("/", "-")
+        ruta = os.path.join(carpeta, f"cierre_{fecha_archivo}.csv")
+
+        # csv.writer maneja las comillas, comas y demás detalles
+        with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
+            # utf-8-sig: con BOM, para que Excel muestre las tildes bien
+            w = csv.writer(f)
+
+            # Encabezado del archivo
+            w.writerow(["CIERRE DE CAJA - CAFÉ NOVA"])
+            w.writerow(["Fecha del cierre", cierre["fecha"]])
+            w.writerow(["Hora del cierre",  cierre["hora_cierre"]])
+            w.writerow(["ID del cierre",    cierre["id"]])
+            w.writerow([])
+            w.writerow(["DETALLE DE PEDIDOS DEL DÍA"])
+            w.writerow(["ID pedido", "Cliente", "Fecha y hora", "Total ($)"])
+
+            # Una fila por cada pedido del día
+            for p in pedidos:
+                w.writerow([
+                    p.get("id", "—"),
+                    p.get("cliente", p.get("nombre_cliente", "—")),
+                    p.get("fecha", "—"),
+                    f"{float(p.get('total', 0)):.2f}",
+                ])
+
+            # Resumen al final
+            w.writerow([])
+            w.writerow(["RESUMEN"])
+            w.writerow(["Cantidad de pedidos", cierre["num_pedidos"]])
+            w.writerow(["TOTAL DEL DÍA",       f"${cierre['total_ventas']:.2f}"])
+
+        return ruta
+
+    except Exception as e:
+        print(f"No se pudo exportar el CSV: {e}")
+        return None
 
 
 # ════════════════════════════════════════════════════════════
@@ -359,8 +425,16 @@ def control_caja(ventana_padre):
         }
         cierres.append(cierre)
         guardar_json(RUTA_CAJA, cierres)
-        lbl_estado_cierre.config(
-            text=f"✓ Caja cerrada. Total del día: ${total_dia:.2f}", fg="green")
+
+        # Exportar el cierre a un archivo CSV (lo abre Excel directo)
+        ruta_excel = _exportar_cierre_csv(cierre, pedidos)
+        if ruta_excel:
+            lbl_estado_cierre.config(
+                text=f"✓ Caja cerrada. Total: ${total_dia:.2f}\nExcel: {ruta_excel}",
+                fg="green")
+        else:
+            lbl_estado_cierre.config(
+                text=f"✓ Caja cerrada. Total del día: ${total_dia:.2f}", fg="green")
 
     tk.Button(frame_cierre, text="👁  Ver resumen antes de cerrar",
               font=FUENTE_BOTON,

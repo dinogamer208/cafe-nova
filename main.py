@@ -313,7 +313,7 @@ def construir_ventana_principal(rol):
     ventana.title("Café Nova — Sistema de Gestión")
     ventana.config(bg=COLORES["fondo"])
     # Se ajusta y centra automáticamente en la pantalla
-    ajustar_ventana(ventana, 520, 680)
+    ajustar_ventana(ventana, 500, 720)
 
     # ── 2. Barra de encabezado (azul oscuro) ──
     encabezado = tk.Frame(ventana, bg=COLORES["primario"], height=110)
@@ -358,7 +358,7 @@ def construir_ventana_principal(rol):
 
     # ── 4. Contenedor de los botones ──
     contenedor = tk.Frame(ventana, bg=COLORES["fondo"])
-    contenedor.pack(fill="both", expand=True)
+    contenedor.pack(fill="x")
 
     # ── 5. Los botones del menú (SOLO los permitidos para el rol) ──
     # Definimos los 7 botones en una lista: (número, texto, módulo, función).
@@ -401,7 +401,7 @@ def construir_ventana_principal(rol):
         cursor="hand2",
         command=ventana.destroy,   # Cierra esta ventana; el bucle vuelve al login
     )
-    boton_cerrar_sesion.pack(fill="x", pady=(15, 5), padx=40)
+    boton_cerrar_sesion.pack(fill="x", pady=5, padx=40)
 
     # ── 7. Botón de salir (cierra TODO el programa) ──
     boton_salir = tk.Button(

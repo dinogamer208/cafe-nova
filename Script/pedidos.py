@@ -1100,20 +1100,21 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
         iva      = round(subtotal * 0.13, 2)
         total    = round(subtotal + iva, 2)
 
-    # Filas de productos
+    # Filas de productos — ahora con 4 columnas:
+    # Producto | Cant | P. unit | Subtotal
     filas = ""
     for p in productos:
         nombre = p.get("nombre", "—")
         precio = p.get("precio", 0)
         filas += (
             '<tr>'
-            f'<td style="padding:10px 0; color:#333; border-bottom:1px solid #f0f0f0;">{nombre}</td>'
-            f'<td style="padding:10px 0; color:#333; text-align:right; border-bottom:1px solid #f0f0f0;">${precio:.2f}</td>'
+            f'<td style="padding:10px 0; color:#333; border-bottom:1px solid #f0f0f0;">{nombre} x{cantidad}</td>'
+            f'<td style="padding:10px 0; color:#333; text-align:right; border-bottom:1px solid #f0f0f0;">${subtotal_item:.2f}</td>'
             '</tr>'
         )
 
     html = f"""
-    <div style="max-width:480px; margin:0 auto; font-family:Arial,sans-serif;
+    <div style="max-width:520px; margin:0 auto; font-family:Arial,sans-serif;
                 border:1px solid #e8e8e8; border-radius:12px; overflow:hidden;">
         <div style="background:#1F4E79; padding:24px; text-align:center;">
             <div style="font-size:22px; color:#fff; font-weight:bold;">Café Nova</div>
@@ -1125,10 +1126,12 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
             <p style="margin:4px 0;"><b>Cliente:</b> {nombre_cliente}</p>
         </div>
         <div style="padding:16px 24px;">
-            <table style="width:100%; font-size:14px;">
+            <table style="width:100%; font-size:14px; border-collapse:collapse;">
                 <tr>
-                    <td style="padding:8px 0; color:#888; font-size:12px; border-bottom:2px solid #1F4E79;">Producto</td>
-                    <td style="padding:8px 0; color:#888; font-size:12px; text-align:right; border-bottom:2px solid #1F4E79;">Precio</td>
+                    <th style="padding:8px 6px; color:#888; font-size:12px; text-align:left; border-bottom:2px solid #1F4E79;">Producto</th>
+                    <th style="padding:8px 6px; color:#888; font-size:12px; text-align:center; border-bottom:2px solid #1F4E79;">Cant.</th>
+                    <th style="padding:8px 6px; color:#888; font-size:12px; text-align:right; border-bottom:2px solid #1F4E79;">P. unit</th>
+                    <th style="padding:8px 6px; color:#888; font-size:12px; text-align:right; border-bottom:2px solid #1F4E79;">Subtotal</th>
                 </tr>
                 {filas}
             </table>
