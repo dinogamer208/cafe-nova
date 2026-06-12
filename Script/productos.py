@@ -30,8 +30,14 @@ def _asegurar_archivo():
 
 def _cargar_productos():
     _asegurar_archivo()
-    with open("datos/productos.json", "r", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open("datos/productos.json", "r", encoding="utf-8") as f:
+            contenido = f.read().strip()
+            if not contenido:
+                return []
+            return json.loads(contenido)
+    except (json.JSONDecodeError, OSError):
+        return []
 
 def _guardar_productos(productos):
     _asegurar_archivo()

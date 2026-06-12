@@ -20,6 +20,9 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import json
 import os
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 
 # ── Rutas ──────────────────────────────────────────────────
 RUTA_PRODUCTOS = os.path.join("datos", "productos.json")
@@ -798,7 +801,17 @@ def calcular_total(ventana_padre):
             _liberar_mesa(pedido["mesa"])
 
         correo     = entry_correo.get().strip()
-        msg_correo = (f"\n\nFactura 'enviada' a: {correo}\n(simulación)" if correo else "")
+        msg_correo = ""
+        if correo:
+            try:
+                enviado = enviar_factura_pedido(pedido, correo, pedido.get("cliente", "Cliente"))
+                if enviado:
+                    msg_correo = f"\n\n✉ Factura enviada a: {correo}"
+                else:
+                    msg_correo = "\n\n⚠ No se pudo enviar el correo.\nVerifica la config en Configuración (Admin)."
+            except Exception as e:
+                msg_correo = f"\n\n⚠ Error al enviar el correo:\n{e}"
+
         mesa_txt   = f"Mesa {pedido['mesa']}" if pedido.get("mesa") else "—"
         messagebox.showinfo("Factura generada",
             f"✔ Factura generada correctamente.\n\n"
@@ -1004,7 +1017,7 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
     # Si el pedido ya tiene los totales calculados (que es lo que
     # hace el Estudiante 3 en su _calcular_totales), los usamos.
     # Si no, los calculamos a partir de los productos.
-    productos = pedido.get("productos", [])
+    productos = pedido.get("items", pedido.get("productos", []))
 
     if "subtotal" in pedido:
         subtotal = pedido["subtotal"]
@@ -1018,12 +1031,14 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
     # Filas de productos
     filas = ""
     for p in productos:
-        nombre = p.get("nombre", "—")
-        precio = p.get("precio", 0)
+        nombre   = p.get("nombre", "—")
+        cantidad = p.get("cantidad", 1)
+        precio   = p.get("precio", 0)
+        subtotal_item = round(precio * cantidad, 2)
         filas += (
             '<tr>'
-            f'<td style="padding:10px 0; color:#333; border-bottom:1px solid #f0f0f0;">{nombre}</td>'
-            f'<td style="padding:10px 0; color:#333; text-align:right; border-bottom:1px solid #f0f0f0;">${precio:.2f}</td>'
+            f'<td style="padding:10px 0; color:#333; border-bottom:1px solid #f0f0f0;">{nombre} x{cantidad}</td>'
+            f'<td style="padding:10px 0; color:#333; text-align:right; border-bottom:1px solid #f0f0f0;">${subtotal_item:.2f}</td>'
             '</tr>'
         )
 
