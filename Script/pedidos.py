@@ -22,9 +22,6 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import json
 import os
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 
 # ── Rutas ──────────────────────────────────────────────────
 RUTA_PRODUCTOS = os.path.join("datos", "productos.json")
@@ -773,6 +770,7 @@ def calcular_total(ventana_padre):
         text_detalle.insert(tk.END, "\n".join(lineas))
         text_detalle.config(state="disabled")
         _actualizar_vuelto()
+        _autollenar_correo(pedido["cliente"])
 
     tabla_pedidos.bind("<<TreeviewSelect>>", mostrar_detalle)
 
@@ -813,12 +811,39 @@ def calcular_total(ventana_padre):
     entry_pago.bind("<KeyRelease>", _actualizar_vuelto)
 
     # ── Correo ──
-    frame_correo = tk.Frame(win, bg=COLOR_FONDO)
+    frame_correo = tk.Frame(win, bg=COLOR_FONDO, bd=1, relief="groove")
     frame_correo.pack(fill="x", padx=20, pady=(2, 2))
-    tk.Label(frame_correo, text="Correo (opcional, simula envío):",
-             font=FUENTE_NORMAL, bg=COLOR_FONDO).grid(row=0, column=0, sticky="w")
-    entry_correo = tk.Entry(frame_correo, width=34, font=FUENTE_NORMAL)
-    entry_correo.grid(row=0, column=1, padx=(8, 0))
+
+    tk.Label(frame_correo, text="Correo para factura:",
+             font=FUENTE_NORMAL, bg=COLOR_FONDO).grid(row=0, column=0, padx=(12, 0), pady=8, sticky="w")
+    entry_correo = tk.Entry(frame_correo, width=32, font=FUENTE_NORMAL)
+    entry_correo.grid(row=0, column=1, padx=(8, 8), pady=8)
+
+    lbl_correo_estado = tk.Label(frame_correo, text="",
+                                  font=("Arial", 9, "italic"),
+                                  bg=COLOR_FONDO, fg=COLOR_EXITO)
+    lbl_correo_estado.grid(row=0, column=2, padx=(0, 12), pady=8, sticky="w")
+
+    def _buscar_correo_cliente(nombre_cliente):
+        """Busca el correo en clientes.json por nombre (insensible a mayúsculas)."""
+        for c in _cargar(RUTA_CLIENTES):
+            if c.get("nombre", "").strip().lower() == nombre_cliente.strip().lower():
+                return c.get("correo", "")
+        return ""
+
+    def _autollenar_correo(nombre_cliente):
+        """Rellena el campo correo si el cliente está registrado; avisa si no."""
+        correo = _buscar_correo_cliente(nombre_cliente)
+        entry_correo.delete(0, tk.END)
+        if correo:
+            entry_correo.insert(0, correo)
+            lbl_correo_estado.config(
+                text="✓ Cliente registrado — correo autocompletado",
+                fg=COLOR_EXITO)
+        else:
+            lbl_correo_estado.config(
+                text="⚠ Cliente no registrado — puedes ingresar el correo manualmente",
+                fg=COLOR_ACENTO)
 
     def generar_factura():
         pedido = pedido_sel[0]
@@ -858,17 +883,7 @@ def calcular_total(ventana_padre):
             _liberar_mesa(pedido["mesa"])
 
         correo     = entry_correo.get().strip()
-        msg_correo = ""
-        if correo:
-            try:
-                enviado = enviar_factura_pedido(pedido, correo, pedido.get("cliente", "Cliente"))
-                if enviado:
-                    msg_correo = f"\n\n✉ Factura enviada a: {correo}"
-                else:
-                    msg_correo = "\n\n⚠ No se pudo enviar el correo.\nVerifica la config en Configuración (Admin)."
-            except Exception as e:
-                msg_correo = f"\n\n⚠ Error al enviar el correo:\n{e}"
-
+        msg_correo = (f"\n\nFactura 'enviada' a: {correo}\n(simulación)" if correo else "")
         mesa_txt   = f"Mesa {pedido['mesa']}" if pedido.get("mesa") else "—"
         messagebox.showinfo("Factura generada",
             f"✔ Factura generada correctamente.\n\n"
@@ -1074,7 +1089,7 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
     # Si el pedido ya tiene los totales calculados (que es lo que
     # hace el Estudiante 3 en su _calcular_totales), los usamos.
     # Si no, los calculamos a partir de los productos.
-    productos = pedido.get("items", pedido.get("productos", []))
+    productos = pedido.get("productos", [])
 
     if "subtotal" in pedido:
         subtotal = pedido["subtotal"]
@@ -1088,14 +1103,12 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
     # Filas de productos
     filas = ""
     for p in productos:
-        nombre   = p.get("nombre", "—")
-        cantidad = p.get("cantidad", 1)
-        precio   = p.get("precio", 0)
-        subtotal_item = round(precio * cantidad, 2)
+        nombre = p.get("nombre", "—")
+        precio = p.get("precio", 0)
         filas += (
             '<tr>'
-            f'<td style="padding:10px 0; color:#333; border-bottom:1px solid #f0f0f0;">{nombre} x{cantidad}</td>'
-            f'<td style="padding:10px 0; color:#333; text-align:right; border-bottom:1px solid #f0f0f0;">${subtotal_item:.2f}</td>'
+            f'<td style="padding:10px 0; color:#333; border-bottom:1px solid #f0f0f0;">{nombre}</td>'
+            f'<td style="padding:10px 0; color:#333; text-align:right; border-bottom:1px solid #f0f0f0;">${precio:.2f}</td>'
             '</tr>'
         )
 
