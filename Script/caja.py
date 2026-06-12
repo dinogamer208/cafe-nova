@@ -63,6 +63,27 @@ def _pedidos_de_hoy():
     return _pedidos_de_dia(fecha_hoy())
 
 
+def _resumen_productos(pedidos):
+    """
+    Recorre los 'items' de una lista de pedidos y suma cuántas
+    unidades se vendieron de cada producto, y el subtotal generado.
+
+    Retorna:
+        dict: { "Café Americano": {"cantidad": 5, "subtotal": 12.50}, ... }
+    """
+    resumen = {}
+    for p in pedidos:
+        for item in p.get("items", []):
+            nombre = item.get("nombre", "—")
+            cantidad = item.get("cantidad", 0)
+            subtotal = item.get("subtotal", 0)
+            if nombre not in resumen:
+                resumen[nombre] = {"cantidad": 0, "subtotal": 0.0}
+            resumen[nombre]["cantidad"] += cantidad
+            resumen[nombre]["subtotal"] += float(subtotal)
+    return resumen
+
+
 def _esta_cerrada_hoy(cierres):
     hoy = fecha_hoy()
     return any(c.get("fecha", "") == hoy for c in cierres)
@@ -334,6 +355,7 @@ def control_caja(ventana_padre):
             "hora_cierre":  hora_actual(),
             "total_ventas": round(total_dia, 2),
             "num_pedidos":  len(pedidos),
+            "productos":    _resumen_productos(pedidos),
         }
         cierres.append(cierre)
         guardar_json(RUTA_CAJA, cierres)
@@ -423,8 +445,16 @@ def control_caja(ventana_padre):
                     f"Hora      : {c.get('hora_cierre', '—')}\n"
                     f"Pedidos   : {c.get('num_pedidos', 0)}\n"
                     f"Total     : ${float(c.get('total_ventas', 0)):.2f}\n"
-                    f"{'─' * 38}\n"
                 )
+                productos = c.get("productos", {})
+                if productos:
+                    txt_historial.insert(tk.END, "  Productos vendidos:\n")
+                    for nombre, datos in productos.items():
+                        cant = datos.get("cantidad", 0)
+                        sub  = float(datos.get("subtotal", 0))
+                        txt_historial.insert(tk.END,
+                            f"   · {nombre:<22} x{cant:<3}  ${sub:>6.2f}\n")
+                txt_historial.insert(tk.END, f"{'─' * 38}\n")
             total_filtrado = sum(float(c.get("total_ventas", 0)) for c in cierres_filtrados)
             total_global   = sum(float(c.get("total_ventas", 0)) for c in todos)
             if filtro_fecha[0]:
