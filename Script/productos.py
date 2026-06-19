@@ -22,27 +22,52 @@ import os
 # ============================================================
 
 def _asegurar_archivo():
-    if not os.path.exists("datos"):
-        os.makedirs("datos")
-    if not os.path.exists("datos/productos.json"):
-        with open("datos/productos.json", "w") as f:
-            json.dump([], f)
+    """
+    Antes esta función creaba datos/productos.json si no existía.
+    Con la migración a SQLite ya no se necesita: la DB se crea con
+    crear_db.py. La dejamos como no-op por compatibilidad — si algo
+    interno la llama, no falla.
+    """
+    pass
+
 
 def _cargar_productos():
-    _asegurar_archivo()
+    """
+    Devuelve la lista de productos desde la base de datos.
+
+    ANTES leía datos/productos.json. AHORA hace una consulta SQL
+    a la tabla productos a través de database.obtener_productos().
+
+    Mantenemos el mismo nombre y firma para no romper el código
+    existente de ver_menu() y administrar(). Esos siguen llamando
+    a _cargar_productos() como antes — solo cambia lo que pasa
+    por dentro.
+
+    Retorna:
+        list: Productos como lista de dicts.
+    """
     try:
-        with open("datos/productos.json", "r", encoding="utf-8") as f:
-            contenido = f.read().strip()
-            if not contenido:
-                return []
-            return json.loads(contenido)
-    except (json.JSONDecodeError, OSError):
+        from Script import database
+        return database.obtener_productos()
+    except Exception as e:
+        print(f"[productos] Error al leer de la DB: {e}")
         return []
 
+
 def _guardar_productos(productos):
-    _asegurar_archivo()
-    with open("datos/productos.json", "w", encoding="utf-8") as f:
-        json.dump(productos, f, indent=4, ensure_ascii=False)
+    """
+    Función legada que ya NO se usa.
+
+    Antes guardaba la lista completa a productos.json. Con SQLite
+    cada producto se inserta/actualiza/elimina individualmente
+    (es más eficiente y seguro). Las funciones internas ahora
+    usan database.crear_producto(), database.actualizar_producto(),
+    y database.eliminar_producto() directamente.
+
+    La dejamos por si algún código viejo todavía la llama, pero
+    no hace nada — sería raro guardar el catálogo entero de vuelta.
+    """
+    pass
 
 
 # ============================================================
@@ -249,8 +274,16 @@ def administrar(ventana_padre):
                                    parent=win)
             return
 
-        productos.append({"nombre": nombre, "categoria": categoria, "precio": precio})
-        _guardar_productos(productos)
+        # Insertar en la DB. database.crear_producto() ejecuta el
+        # INSERT SQL y devuelve el id del nuevo registro. La DB
+        # valida automáticamente que precio >= 0 (CHECK en schema).
+        try:
+            from Script import database
+            database.crear_producto(nombre, precio, categoria)
+        except Exception as e:
+            messagebox.showerror("Error",
+                                 f"No se pudo guardar:\n{e}", parent=win)
+            return
         actualizar_tabla()
         limpiar_campos()
         messagebox.showinfo("Éxito", "Producto agregado correctamente.", parent=win)
@@ -284,12 +317,32 @@ def administrar(ventana_padre):
                                        parent=win)
                 return
 
+        # Buscar el producto por nombre para obtener su id de la DB.
+        # (En la DB cada producto tiene id único; en la vista usamos
+        # nombre para identificarlo).
+        productos = _cargar_productos()
+        id_a_editar = None
         for p in productos:
             if p["nombre"] == nombre_original:
-                p["nombre"]    = nuevo_nombre
-                p["categoria"] = nueva_categoria
-                p["precio"]    = nuevo_precio
-        _guardar_productos(productos)
+                id_a_editar = p["id"]
+                break
+        if id_a_editar is None:
+            messagebox.showerror("Error",
+                                 "No se encontró el producto en la DB.", parent=win)
+            return
+
+        try:
+            from Script import database
+            database.actualizar_producto(
+                id_a_editar,
+                nombre=nuevo_nombre,
+                precio=nuevo_precio,
+                categoria=nueva_categoria,
+            )
+        except Exception as e:
+            messagebox.showerror("Error",
+                                 f"No se pudo editar:\n{e}", parent=win)
+            return
         actualizar_tabla()
         limpiar_campos()
         messagebox.showinfo("Éxito", "Producto editado correctamente.", parent=win)
@@ -305,9 +358,24 @@ def administrar(ventana_padre):
                                         parent=win)
         if not confirmar:
             return
+        # Buscar el id por nombre y borrar usando la DB
         productos = _cargar_productos()
-        productos = [p for p in productos if p["nombre"] != nombre]
-        _guardar_productos(productos)
+        id_a_borrar = None
+        for p in productos:
+            if p["nombre"] == nombre:
+                id_a_borrar = p["id"]
+                break
+        if id_a_borrar is None:
+            messagebox.showerror("Error",
+                                 "No se encontró el producto en la DB.", parent=win)
+            return
+        try:
+            from Script import database
+            database.eliminar_producto(id_a_borrar)
+        except Exception as e:
+            messagebox.showerror("Error",
+                                 f"No se pudo eliminar:\n{e}", parent=win)
+            return
         actualizar_tabla()
         limpiar_campos()
         messagebox.showinfo("Éxito", "Producto eliminado.", parent=win)

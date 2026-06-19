@@ -102,6 +102,33 @@ def crear_base_datos():
     )
     print(f"✓ {len(mesas)} mesas insertadas.")
 
+    # 7b. Insertar productos demo del menú
+    # Esto da al sistema un menú inicial para que el equipo pueda
+    # probar y demostrar el sistema sin tener que crear productos
+    # a mano cada vez. El Admin puede agregar/quitar productos
+    # desde el botón "Administrar Productos" del menú principal.
+    print("\n🍰 Insertando productos demo...")
+    productos = [
+        # (nombre, precio, categoria)
+        ("Café Americano",      1.50, "Bebidas calientes"),
+        ("Capuchino",           2.25, "Bebidas calientes"),
+        ("Latte",               2.50, "Bebidas calientes"),
+        ("Espresso",            1.25, "Bebidas calientes"),
+        ("Chocolate caliente",  2.00, "Bebidas calientes"),
+        ("Té helado",           1.75, "Bebidas frías"),
+        ("Limonada",            1.50, "Bebidas frías"),
+        ("Frappé de café",      3.00, "Bebidas frías"),
+        ("Croissant",           1.75, "Postres"),
+        ("Cheesecake",          3.50, "Postres"),
+        ("Brownie",             2.00, "Postres"),
+        ("Sandwich de pollo",   3.75, "Salados"),
+    ]
+    conexion.executemany(
+        "INSERT INTO productos (nombre, precio, categoria) VALUES (?, ?, ?)",
+        productos
+    )
+    print(f"✓ {len(productos)} productos demo insertados.")
+
     # 8. Insertar la fila de config_correo (vacía)
     print("\n📧 Insertando config_correo vacía...")
     conexion.execute(
