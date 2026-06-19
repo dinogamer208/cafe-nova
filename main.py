@@ -104,7 +104,7 @@ def _vigilar_ventana(ventana_padre):
     Cuando ya no queda ninguna, vuelve a mostrar la ventana principal.
     """
     hijos = [w for w in ventana_padre.winfo_children()
-             if isinstance(w, tk.Toplevel) and w.winfo_exists()]
+            if isinstance(w, tk.Toplevel) and w.winfo_exists()]
     if hijos:
         ventana_padre.after(200, lambda: _vigilar_ventana(ventana_padre))
     else:
@@ -124,10 +124,10 @@ def abrir_modulo(nombre_modulo, nombre_funcion, ventana_padre):
 
     Parámetros:
         nombre_modulo  (str): Clave del módulo en el diccionario
-                              'modulos'. Ej: "productos".
+                            'modulos'. Ej: "productos".
         nombre_funcion (str): Nombre de la función que el módulo
-                              debe tener para abrir su ventana.
-                              Ej: "abrir_ventana".
+                            debe tener para abrir su ventana.
+                            Ej: "abrir_ventana".
         ventana_padre  (tk.Tk): La ventana principal, para que
                                 la ventana del módulo dependa de ella.
 
@@ -449,7 +449,7 @@ def main():
     Función principal. Arranca todo el sistema en orden.
 
     Funciona como un bucle:
-      Login → Menú principal → (cerrar sesión) → Login → ...
+    Login → Menú principal → (cerrar sesión) → Login → ...
     Solo sale del programa cuando el usuario cierra el login
     o presiona "Salir del programa".
     """

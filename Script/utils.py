@@ -1,5 +1,7 @@
 import os  # Para crear carpetas y limpiar pantalla
 import json # Para leer y guardar archivos .json
+import hashlib  # Para hashear contraseñas (más seguro que texto plano)
+import secrets  # Para generar "salt" único por contraseña
 from datetime import datetime # Para obtener la fecha y hora actual
 
 # ---Rutas de los archivos de datos---
@@ -168,10 +170,16 @@ def generar_id(lista, prefijo=""):
 # ── FUNCIÓN: validar_correo ──────────────────────────────────
 def validar_correo(correo):
     """
-    Verifica que un correo tenga formato básico válido.
+    Verifica que un correo tenga formato válido usando una expresión regular.
 
-    No verifica si el correo existe, solo que tenga
-    el formato correcto: texto@texto.texto
+    La validación anterior solo revisaba que hubiera un "@" y un ".",
+    pero aceptaba correos inválidos como "ana@@gmail.com" o "ana@.com".
+    Ahora usamos regex que verifica:
+      · Antes del @: al menos un carácter (letras, números, ._%+-)
+      · Después del @: al menos un carácter de dominio
+      · Después del último punto: 2 o más letras (com, org, sv, etc.)
+
+    No verifica si el correo existe en la realidad, solo el formato.
 
     Parámetros:
         correo (str): Correo a validar.
@@ -180,22 +188,21 @@ def validar_correo(correo):
         bool: True si el formato es válido, False si no.
 
     Ejemplo:
-        validar_correo("ana@gmail.com")  → True
-        validar_correo("anagmail.com")   → False
-        validar_correo("ana@gmail")      → False
+        validar_correo("ana@gmail.com")     → True
+        validar_correo("juan.perez@uca.sv") → True
+        validar_correo("ana@@gmail.com")    → False  (doble @)
+        validar_correo("ana@gmail")         → False  (sin TLD)
+        validar_correo("@gmail.com")        → False  (sin usuario)
     """
-    # Debe tener exactamente un @ y al menos un punto después
-
-    if "@" not in correo:
-        return False
-    partes = correo.split("@")
-    if len(partes) != 2:
-        return False
-    if "." not in partes[1]:
-        return False
-    if len(partes[0]) == 0 or len(partes[1]) < 3:
-        return False
-    return True
+    import re
+    # Patrón: usuario@dominio.tld
+    #  ^[\w.%+-]+         → uno o más caracteres antes del @
+    #  @                  → un @ literal
+    #  [\w.-]+            → el dominio (no se permiten dos @ porque
+    #                       \w no incluye @)
+    #  \.[A-Za-z]{2,}$    → punto y al menos 2 letras al final (com, sv, etc.)
+    patron = r"^[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}$"
+    return re.match(patron, correo) is not None
 
 # ── FUNCIÓN: validar_telefono ────────────────────────────────
 def validar_telefono(telefono):
@@ -365,6 +372,71 @@ def guardar_config_correo(correo, clave):
         "puerto":   465,
     }
     return guardar_json(RUTA_CONFIG_CORREO, config)
+
+
+# ── FUNCIÓN: hashear_clave ───────────────────────────────────
+# ¿Por qué hasheamos? Si alguien roba el archivo usuarios.json
+# y lee las contraseñas en texto plano, podría entrar al sistema.
+# Con hash, solo guardamos una huella de la contraseña que NO
+# se puede revertir. Aunque alguien lea el archivo, no puede
+# saber la contraseña original.
+# ──────────────────────────────────────────────────────────────
+def hashear_clave(clave_texto, salt=None):
+    """
+    Convierte una contraseña en texto plano a un hash SHA-256 con salt.
+
+    El "salt" es un texto aleatorio único que se agrega antes de hashear.
+    Sin salt, dos usuarios con la misma contraseña tendrían el mismo hash,
+    lo que permitiría a un atacante adivinar varias cuentas a la vez.
+    Con salt, cada hash es único aunque la contraseña sea igual.
+
+    Parámetros:
+        clave_texto (str): La contraseña que el usuario escribió.
+        salt        (str): Salt existente (para verificar). Si es None,
+                           se genera uno nuevo (para guardar una clave nueva).
+
+    Retorna:
+        str: Texto con formato "salt$hash", listo para guardar en JSON.
+    """
+    if salt is None:
+        # Generamos un salt aleatorio de 16 caracteres hexadecimales
+        salt = secrets.token_hex(8)
+
+    # Combinamos salt + contraseña y aplicamos SHA-256.
+    # encode("utf-8") porque hashlib trabaja con bytes, no con strings.
+    combinado = (salt + clave_texto).encode("utf-8")
+    hash_resultado = hashlib.sha256(combinado).hexdigest()
+
+    # Devolvemos "salt$hash" en una sola cadena para guardar en JSON
+    return f"{salt}${hash_resultado}"
+
+
+# ── FUNCIÓN: verificar_clave ─────────────────────────────────
+def verificar_clave(clave_texto, hash_guardado):
+    """
+    Verifica si una contraseña en texto plano coincide con un hash guardado.
+
+    Cómo funciona: extraemos el salt del hash guardado, lo combinamos
+    con la contraseña que el usuario acaba de escribir, hasheamos, y
+    comparamos. Si los hashes coinciden, la contraseña es correcta.
+
+    Parámetros:
+        clave_texto    (str): La contraseña que el usuario escribió.
+        hash_guardado  (str): El hash guardado en usuarios.json (formato "salt$hash").
+
+    Retorna:
+        bool: True si la contraseña coincide, False si no.
+    """
+    # Si el hash no tiene el formato "salt$hash", asumimos que es una
+    # contraseña vieja en texto plano (compatibilidad con datos antiguos).
+    # Comparamos directo para no romper el sistema mientras se migra.
+    if "$" not in hash_guardado:
+        return clave_texto == hash_guardado
+
+    # Extraemos el salt y rehasheamos la contraseña recibida
+    salt, _ = hash_guardado.split("$", 1)
+    nuevo_hash = hashear_clave(clave_texto, salt=salt)
+    return nuevo_hash == hash_guardado
 
 
 # ── BLOQUE DE PRUEBA ─────────────────────────────────────────

@@ -23,66 +23,83 @@ from tkinter import ttk, messagebox
 import json
 import os
 
-# ── Rutas ──────────────────────────────────────────────────
-RUTA_PRODUCTOS = os.path.join("datos", "productos.json")
-RUTA_PEDIDOS   = os.path.join("datos", "pedidos.json")
-RUTA_MESAS     = os.path.join("datos", "mesas.json")
-RUTA_CLIENTES  = os.path.join("datos", "clientes.json")
+# ── Importamos las herramientas comunes desde utils ─────────
+# Antes este módulo definía sus propias versiones de cargar/guardar
+# JSON, generar IDs, calcular totales y obtener la hora. Eso era
+# duplicación de código: si cambiaba la forma de guardar JSON,
+# había que tocarlo en dos sitios. Ahora reutilizamos las que ya
+# están en utils.py (que también usan login, clientes, caja, etc.).
+from Script.utils import (
+    COLORES,
+    FUENTE_NORMAL, FUENTE_TITULO, FUENTE_BOTON,
+    cargar_json, guardar_json, generar_id, hora_actual,
+    calcular_total_con_iva,
+    RUTA_PRODUCTOS, RUTA_PEDIDOS, RUTA_CLIENTES,
+)
 
-# ── Constantes ─────────────────────────────────────────────
+# ── Rutas que NO están en utils (mesas es propio de pedidos) ──
+RUTA_MESAS = os.path.join("datos", "mesas.json")
+
+# ── Constantes propias del módulo ──────────────────────────
 TOTAL_MESAS = 5
 IVA_TASA    = 0.13
 
-# ── Estilos ────────────────────────────────────────────────
-COLOR_PRIMARIO   = "#1F4E79"
-COLOR_SECUNDARIO = "#2E75B6"
-COLOR_ACENTO     = "#E07B2A"
-COLOR_FONDO      = "#F5F5F5"
-COLOR_BLANCO     = "#FFFFFF"
-COLOR_ERROR      = "#CC3300"
-COLOR_EXITO      = "#1A7A5E"
-COLOR_TEXTO      = "#222222"
-COLOR_OCUPADA    = "#F44336"
-COLOR_LIBRE      = "#4CAF50"
+# ── Colores adicionales (que utils no tiene) ────────────────
+# Estos colores son específicos de pedidos.py para mostrar
+# el estado de las mesas. Por eso no se ponen en utils.
+COLOR_OCUPADA = "#F44336"
+COLOR_LIBRE   = "#4CAF50"
 
-FUENTE_NORMAL = ("Arial", 11)
-FUENTE_TITULO = ("Arial", 14, "bold")
-FUENTE_BOTON  = ("Arial", 11, "bold")
+# ── Aliases para mantener compatibilidad con el código existente ──
+# Las funciones _xxx ya existen en utils con otro nombre. En vez
+# de cambiar todas las llamadas en este archivo (que son cientos),
+# creamos aliases que apuntan a las funciones de utils. Así el
+# código existente sigue funcionando y eliminamos la duplicación.
+COLOR_PRIMARIO   = COLORES["primario"]
+COLOR_SECUNDARIO = COLORES["secundario"]
+COLOR_ACENTO     = COLORES["acento"]
+COLOR_FONDO      = COLORES["fondo"]
+COLOR_BLANCO     = COLORES["blanco"]
+COLOR_ERROR      = COLORES["error"]
+COLOR_EXITO      = COLORES["exito"]
+COLOR_TEXTO      = COLORES["texto"]
 
 
 # ============================================================
-#  HELPERS JSON
+#  HELPERS — aliases hacia utils.py
 # ============================================================
+# Mantenemos los nombres _cargar, _guardar, etc. para no tener
+# que cambiar cientos de líneas en este archivo. Solo redirigimos
+# hacia las funciones reales que viven en utils.py.
 
-def _cargar(ruta):
-    try:
-        with open(ruta, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return []
-
-def _guardar(ruta, datos):
-    os.makedirs("datos", exist_ok=True)
-    with open(ruta, "w", encoding="utf-8") as f:
-        json.dump(datos, f, indent=4, ensure_ascii=False)
+_cargar  = cargar_json
+_guardar = guardar_json
 
 def _generar_id(lista, prefijo=""):
-    return f"{prefijo}{len(lista) + 1:03d}"
+    """Wrapper para usar generar_id de utils manteniendo el nombre local."""
+    return generar_id(lista, prefijo)
 
 def _hora_actual():
-    from datetime import datetime
-    return datetime.now().strftime("%d/%m/%Y %H:%M")
+    """Wrapper para usar hora_actual de utils manteniendo el nombre local."""
+    return hora_actual()
 
 def _calcular_totales(subtotal, aplicar_iva=True):
+    """
+    Wrapper sobre calcular_total_con_iva que mantiene la firma original.
+
+    Si aplicar_iva es False, devolvemos el subtotal sin IVA (necesario
+    para el modo "para llevar" que el Estudiante 3 implementó).
+    """
     if aplicar_iva:
-        monto_iva = round(subtotal * IVA_TASA, 2)
-    else:
-        monto_iva = 0.0
+        resultado = calcular_total_con_iva(subtotal, iva=IVA_TASA)
+        resultado["aplica_iva"] = True
+        return resultado
+    # Sin IVA: subtotal == total
     return {
-        "subtotal":    round(subtotal, 2),
-        "iva":         monto_iva,
-        "total":       round(subtotal + monto_iva, 2),
-        "aplica_iva":  aplicar_iva,
+        "subtotal":   round(subtotal, 2),
+        "iva":        0.0,
+        "total":      round(subtotal, 2),
+        "aplica_iva": False,
     }
 
 
@@ -277,21 +294,21 @@ def tomar_pedido(ventana_padre):
     for i in range(1, TOTAL_MESAS + 1):
         color = _color_mesa(i)
         b = tk.Button(frame_botones_mesa,
-                      text=f"Mesa {i}",
-                      font=("Arial", 10, "bold"),
-                      bg=color, fg=COLOR_BLANCO,
-                      width=8, relief="flat", cursor="hand2",
-                      command=lambda n=i: seleccionar_mesa(n))
+                    text=f"Mesa {i}",
+                    font=("Arial", 10, "bold"),
+                    bg=color, fg=COLOR_BLANCO,
+                    width=8, relief="flat", cursor="hand2",
+                    command=lambda n=i: seleccionar_mesa(n))
         b.pack(side="left", padx=4)
         botones_mesa[i] = b
 
     # Botón Para llevar
     btn_pl = tk.Button(frame_botones_mesa,
-                       text="🥡 Para llevar",
-                       font=("Arial", 10, "bold"),
-                       bg=COLOR_SECUNDARIO, fg=COLOR_BLANCO,
-                       width=12, relief="flat", cursor="hand2",
-                       command=seleccionar_para_llevar)
+                    text="🥡 Para llevar",
+                    font=("Arial", 10, "bold"),
+                    bg=COLOR_SECUNDARIO, fg=COLOR_BLANCO,
+                    width=12, relief="flat", cursor="hand2",
+                    command=seleccionar_para_llevar)
     btn_pl.pack(side="left", padx=(12, 4))
     btn_para_llevar_ref[0] = btn_pl
 
@@ -1087,10 +1104,10 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
     Arma la factura del pedido como HTML con diseño.
 
     Espera que el 'pedido' tenga (al menos):
-      - "id"         : ej. "P001"
-      - "fecha"      : ej. "21/05/2026 14:35"
-      - "productos"  : lista de dicts con "nombre" y "precio"
-      - "subtotal", "iva", "total" : números (si no, los calcula)
+    - "id"         : ej. "P001"
+    - "fecha"      : ej. "21/05/2026 14:35"
+    - "productos"  : lista de dicts con "nombre" y "precio"
+    - "subtotal", "iva", "total" : números (si no, los calcula)
 
     Retorna:
         str: HTML de la factura, listo para mandar por correo.
@@ -1165,47 +1182,24 @@ def generar_html_factura(pedido, nombre_cliente="Cliente"):
 
 def enviar_factura_pedido(pedido, correo_cliente, nombre_cliente="Cliente"):
     """
-    Envía por correo la factura HTML del pedido usando smtplib directo.
+    Envía por correo la factura HTML de un pedido.
+
+    Esta función solo arma el HTML y delega el envío a
+    clientes.enviar_factura(), que tiene toda la lógica SMTP en
+    un solo lugar. Antes este módulo se conectaba directamente a
+    SMTP, duplicando código que ya existía en clientes.py.
+
     Retorna True si se envió, False si falló.
     """
-    import smtplib
-    from email.mime.text import MIMEText
-    from email.mime.multipart import MIMEMultipart
-    from email.mime.application import MIMEApplication
-    from Script.utils import cargar_config_correo
+    # Importamos aquí para evitar dependencias circulares
+    # (clientes ya importa de utils, y nosotros importamos de clientes).
+    from Script.clientes import enviar_factura
 
     try:
-        cfg       = cargar_config_correo()
-        remitente = cfg.get("correo", "")
-        clave     = cfg.get("clave", "")
-        servidor  = cfg.get("servidor", "smtp.gmail.com")
-        puerto    = int(cfg.get("puerto", 465))
-
-        if not remitente or not clave:
-            return False
-
         html = generar_html_factura(pedido, nombre_cliente)
-
-        sobre = MIMEMultipart("mixed")
-        sobre["From"]    = remitente
-        sobre["To"]      = correo_cliente
-        sobre["Subject"] = f"Tu factura - Café Nova ({pedido.get('id','—')})"
-
-        # Cuerpo HTML
-        sobre.attach(MIMEText(html, "html", "utf-8"))
-
-        # Adjunto HTML
-        adjunto = MIMEApplication(html.encode("utf-8"), _subtype="html")
-        adjunto.add_header("Content-Disposition", "attachment",
-                           filename=f"factura_{pedido.get('id','pedido')}.html")
-        sobre.attach(adjunto)
-
-        with smtplib.SMTP_SSL(servidor, puerto) as srv:
-            srv.login(remitente, clave)
-            srv.sendmail(remitente, correo_cliente, sobre.as_string())
-
-        return True
-
+        asunto = f"Tu factura - Café Nova ({pedido.get('id', '—')})"
+        nombre_archivo = f"factura_{pedido.get('id', 'pedido')}.html"
+        return enviar_factura(correo_cliente, asunto, html, nombre_archivo)
     except Exception as e:
         print(f"[enviar_factura_pedido] Error: {e}")
         return False
