@@ -17,6 +17,7 @@ from Script.utils import (
     cargar_config_correo, guardar_config_correo,
     RUTA_USUARIOS,
     ajustar_ventana,
+    hashear_clave,
 )
 
 
@@ -222,20 +223,20 @@ def configuracion(ventana_padre):
             estado_clave.config(text="⚠ Mínimo 4 caracteres.", fg="red")
             return
 
-        # Buscamos el rol en la lista y cambiamos su clave
-        lista = cargar_json(RUTA_USUARIOS)
-        cambiado = False
-        for u in lista:
-            if u["rol"] == rol:
-                u["clave"] = nueva
-                cambiado = True
-        if cambiado:
-            guardar_json(RUTA_USUARIOS, lista)
+        # Actualizamos la clave en la base de datos.
+        # database.actualizar_clave_rol() ejecuta un UPDATE SQL
+        # directo, sin tener que cargar todos los usuarios primero.
+        # Hasheamos la clave nueva ANTES de guardarla. Nunca se
+        # guarda contraseña en texto plano por seguridad.
+        try:
+            from Script import database
+            hash_nuevo = hashear_clave(nueva)
+            database.actualizar_clave_rol(rol, hash_nuevo)
             estado_clave.config(text=f"✓ Contraseña de {rol} actualizada.", fg="green")
             entrada_nueva.delete(0, tk.END)
             entrada_repetir.delete(0, tk.END)
-        else:
-            estado_clave.config(text="⚠ No se encontró ese rol.", fg="red")
+        except Exception as e:
+            estado_clave.config(text=f"⚠ Error al guardar: {e}", fg="red")
 
     tk.Button(
         frame_claves, text="💾 Cambiar contraseña",

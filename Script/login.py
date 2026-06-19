@@ -52,36 +52,40 @@ ROLES_SIN_CLAVE = ["Cliente"]
 # ════════════════════════════════════════════════════════════
 def cargar_usuarios():
     """
-    Lee la lista de usuarios desde datos/usuarios.json.
+    Lee la lista de usuarios desde la base de datos SQLite.
 
-    Si el archivo no existe (primera vez que se corre el programa,
-    o alguien lo borró), crea uno con los usuarios por defecto
-    para que el sistema siempre arranque.
+    Esta función ANTES leía datos/usuarios.json. Ahora consulta
+    la tabla 'usuarios' de la DB usando database.obtener_usuarios().
+
+    Las contraseñas se guardan hasheadas (SHA-256 + salt) en la
+    columna 'clave_hash' de la tabla.
+
+    Si la DB no existe todavía (alguien borró cafenova.db o es
+    la primera vez), devolvemos lista vacía. El sistema mostrará
+    "usuario o clave incorrectos" en el login en lugar de crashear.
+    El usuario tendrá que correr 'python crear_db.py' para arrancar.
 
     Retorna:
-        list: Lista de usuarios.
+        list: Lista de usuarios. Cada elemento es un dict con
+            keys: id, usuario, clave_hash, rol.
     """
-    # Si el archivo no existe, lo creamos con los usuarios por defecto
-    if not os.path.exists(RUTA_USUARIOS):
-        usuarios_default = [
-            {"usuario": "admin",   "clave": "admin", "rol": "Admin"},
-            {"usuario": "cliente", "clave": "1234",  "rol": "Cliente"},
-            {"usuario": "mesero",  "clave": "1234",  "rol": "Mesero"},
-            {"usuario": "cajero",  "clave": "1234",  "rol": "Cajero"},
-        ]
-        try:
-            os.makedirs(os.path.dirname(RUTA_USUARIOS), exist_ok=True)
-            with open(RUTA_USUARIOS, "w", encoding="utf-8") as f:
-                json.dump(usuarios_default, f, indent=4, ensure_ascii=False)
-            return usuarios_default
-        except Exception:
-            return []
-
-    # Si existe, lo leemos normal
     try:
-        with open(RUTA_USUARIOS, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
+        # Importamos aquí adentro para que el resto del módulo
+        # se pueda cargar aunque database.py tenga un error de
+        # importación (por ejemplo, si falta el módulo sqlite3).
+        from Script import database
+        usuarios = database.obtener_usuarios()
+
+        # Normalizamos el formato para que el resto del código siga
+        # funcionando igual: antes el JSON tenía la key "clave",
+        # ahora la DB usa "clave_hash". Cambiamos el nombre aquí.
+        for u in usuarios:
+            u["clave"] = u.pop("clave_hash", "")
+        return usuarios
+    except Exception as e:
+        # Si la DB no existe o hay error de conexión, devolvemos
+        # lista vacía para no crashear el programa entero.
+        print(f"[login] Error al leer usuarios de la DB: {e}")
         return []
 
 
@@ -92,6 +96,14 @@ def clave_correcta(rol, clave):
     """
     Revisa si la clave coincide con la del rol indicado.
 
+    Las contraseñas en usuarios.json están guardadas como hash SHA-256
+    con salt único. Usamos verificar_clave() de utils para comparar
+    el hash guardado con la contraseña que escribió el usuario.
+
+    Esta función va directo a database.obtener_usuario_por_rol()
+    en lugar de cargar TODOS los usuarios y filtrarlos. Es más
+    eficiente: una sola consulta SQL en vez de leer toda la tabla.
+
     Parámetros:
         rol   (str): El rol elegido ("Cajero", etc.).
         clave (str): La contraseña que escribió la persona.
@@ -99,11 +111,16 @@ def clave_correcta(rol, clave):
     Retorna:
         bool: True si la clave es correcta para ese rol.
     """
-    usuarios = cargar_usuarios()
-    for u in usuarios:
-        if u["rol"] == rol and u["clave"] == clave:
-            return True
-    return False
+    try:
+        from Script.utils import verificar_clave
+        from Script import database
+        usuario = database.obtener_usuario_por_rol(rol)
+        if usuario is None:
+            return False
+        return verificar_clave(clave, usuario["clave_hash"])
+    except Exception as e:
+        print(f"[login] Error al verificar clave: {e}")
+        return False
 
 
 # ════════════════════════════════════════════════════════════
@@ -120,6 +137,12 @@ def mostrar_login():
         str o None: El rol elegido si entró bien.
                     None si cerró la ventana sin entrar.
     """
+    # Guardamos el rol elegido en un dict (no en una variable directa)
+    # porque las funciones internas necesitan poder modificarlo desde
+    # adentro. Si fuera una variable simple "resultado = None",
+    # asignar dentro de elegir_rol() crearía una variable local en vez
+    # de cambiar la externa. Con un dict, modificamos su contenido
+    # sin reasignar la referencia. Es un truco común en tkinter.
     resultado = {"rol": None}
 
     ventana = tk.Tk()
@@ -127,7 +150,10 @@ def mostrar_login():
     ventana.config(bg=COLORES["fondo"])
     ajustar_ventana(ventana, 400, 560)
 
-    # Forzar que la ventana aparezca al frente (no escondida detrás)
+    # La ventana sale al frente del resto. Sin esto, en algunos
+    # Windows puede aparecer escondida detrás de VS Code u otras
+    # ventanas, y el usuario cree que el programa no abrió.
+    # Quitamos topmost después de 100ms para no estorbar al usuario.
     ventana.lift()
     ventana.attributes("-topmost", True)
     ventana.after(100, lambda: ventana.attributes("-topmost", False))
