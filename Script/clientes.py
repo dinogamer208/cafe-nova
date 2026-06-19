@@ -173,28 +173,25 @@ def registrar_cliente(ventana_padre):
             etiqueta_estado.config(text="⚠ El teléfono no es válido (ej: 7777-1234).", fg="red")
             return
 
-        # ── Cargar lista actual y revisar duplicado ──────────
-        clientes = cargar_json(RUTA_CLIENTES)
-
-        for c in clientes:
-            if c.get("correo", "").lower() == correo.lower():
+        # ── Crear el cliente en la base de datos ─────────────
+        # La DB tiene UNIQUE en correo, así que si ya existe un
+        # cliente con ese mismo correo, levanta IntegrityError.
+        # Capturamos el error y mostramos mensaje en vez de crashear.
+        try:
+            from Script import database
+            nuevo_id = database.crear_cliente(nombre, correo, telefono)
+        except Exception as e:
+            # Detectamos el caso específico de correo duplicado
+            mensaje = str(e).lower()
+            if "unique" in mensaje and "correo" in mensaje:
                 etiqueta_estado.config(
                     text="⚠ Ya existe un cliente con ese correo.", fg="red"
                 )
-                return
-
-        # ── Crear el nuevo cliente ───────────────────────────
-        nuevo = {
-            "id":        generar_id(clientes, "C"),
-            "nombre":    nombre,
-            "correo":    correo,
-            "telefono":  telefono,
-            "fecha_registro": fecha_hoy(),
-            "hora_registro":  hora_actual(),
-        }
-
-        clientes.append(nuevo)
-        guardar_json(RUTA_CLIENTES, clientes)
+            else:
+                etiqueta_estado.config(
+                    text=f"⚠ Error al guardar: {e}", fg="red"
+                )
+            return
 
         # ── Limpiar campos y mostrar éxito ───────────────────
         entrada_nombre.delete(0, tk.END)
@@ -202,7 +199,7 @@ def registrar_cliente(ventana_padre):
         entrada_telefono.delete(0, tk.END)
 
         etiqueta_estado.config(
-            text=f"✓ Cliente '{nombre}' registrado con ID {nuevo['id']}.",
+            text=f"✓ Cliente '{nombre}' registrado con ID {nuevo_id}.",
             fg="green",
         )
 
@@ -285,25 +282,30 @@ def registrar_cliente(ventana_padre):
     scrollbar.config(command=tabla_resultados.yview)
 
     def buscar():
-        """Filtra clientes por nombre o correo y los muestra en la tabla."""
-        termino = entrada_busqueda.get().strip().lower()
-        clientes = cargar_json(RUTA_CLIENTES)
+        """
+        Filtra clientes por nombre o correo y los muestra en la tabla.
 
-        if termino:
-            encontrados = [
-                c for c in clientes
-                if termino in c.get("nombre", "").lower()
-                or termino in c.get("correo", "").lower()
-            ]
-        else:
-            encontrados = clientes  # Sin filtro → mostrar todos
+        Usa database.buscar_clientes() que ejecuta un SQL con LIKE.
+        Si el término está vacío, muestra todos los clientes con
+        database.obtener_clientes().
+        """
+        termino = entrada_busqueda.get().strip()
+        try:
+            from Script import database
+            if termino:
+                encontrados = database.buscar_clientes(termino)
+            else:
+                encontrados = database.obtener_clientes()
+        except Exception as e:
+            print(f"[clientes] Error al buscar: {e}")
+            encontrados = []
 
         # Limpiar tabla
         for fila in tabla_resultados.get_children():
             tabla_resultados.delete(fila)
 
         for c in encontrados:
-            tabla_resultados.insert("", tk.END, iid=c.get("id"), values=(
+            tabla_resultados.insert("", tk.END, iid=str(c.get("id")), values=(
                 c.get("id", "—"),
                 c.get("nombre", "—"),
                 c.get("correo", "—"),
@@ -342,9 +344,18 @@ def registrar_cliente(ventana_padre):
             )
             return
 
-        id_cliente = seleccion[0]
-        clientes = cargar_json(RUTA_CLIENTES)
-        cliente = next((c for c in clientes if c.get("id") == id_cliente), None)
+        # El id en la tabla viene como string (lo guardamos así en
+        # buscar()). Lo convertimos a int para la consulta SQL.
+        try:
+            id_cliente = int(seleccion[0])
+        except ValueError:
+            etiqueta_estado_buscar.config(text="⚠ ID inválido.", fg="red")
+            return
+
+        # Buscar el cliente para mostrar su nombre en la confirmación
+        from Script import database
+        clientes_actuales = database.obtener_clientes()
+        cliente = next((c for c in clientes_actuales if c.get("id") == id_cliente), None)
 
         if cliente is None:
             etiqueta_estado_buscar.config(
@@ -361,8 +372,13 @@ def registrar_cliente(ventana_padre):
         if not confirmar:
             return
 
-        clientes = [c for c in clientes if c.get("id") != id_cliente]
-        guardar_json(RUTA_CLIENTES, clientes)
+        try:
+            database.eliminar_cliente(id_cliente)
+        except Exception as e:
+            etiqueta_estado_buscar.config(
+                text=f"⚠ Error al eliminar: {e}", fg="red"
+            )
+            return
 
         tabla_resultados.delete(seleccion[0])
         etiqueta_estado_buscar.config(
@@ -390,3 +406,88 @@ def registrar_cliente(ventana_padre):
 
     # ── Mostrar pestaña inicial ──────────────────────────────
     mostrar_tab("registrar")
+
+
+# ════════════════════════════════════════════════════════════
+#  FUNCIÓN: enviar_factura
+# ════════════════════════════════════════════════════════════
+#  Esta es la ÚNICA función que se conecta con SMTP en todo el
+#  proyecto. Antes había dos copias (una aquí y otra en
+#  pedidos.py), lo que provocaba que si había un bug en el envío
+#  había que arreglarlo en dos sitios. Ahora pedidos.py delega
+#  aquí, manteniendo el código del envío en un solo lugar.
+#
+#  ¿Por qué vive en clientes.py? Porque "clientes" es el módulo
+#  que se comunica con el mundo exterior (los clientes finales),
+#  así que el envío de correos pertenece aquí semánticamente.
+# ════════════════════════════════════════════════════════════
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.application import MIMEApplication
+
+
+def enviar_factura(correo_destino, asunto, html, nombre_adjunto="factura.html"):
+    """
+    Envía un correo HTML con una factura adjunta.
+
+    Esta es la única función del proyecto que se conecta con SMTP.
+    Lee la configuración del correo desde datos/config_correo.json
+    (el Admin la configura desde el botón 8 "Configuración").
+
+    Parámetros:
+        correo_destino (str): Email del cliente que recibe la factura.
+        asunto         (str): Asunto del correo.
+        html           (str): HTML de la factura (cuerpo del correo).
+        nombre_adjunto (str): Nombre del archivo .html adjunto.
+
+    Retorna:
+        bool: True si se envió, False si falló.
+    """
+    # Importamos aquí adentro porque cargar_config_correo lee un JSON
+    # y queremos hacer eso solo cuando realmente vamos a enviar.
+    from Script.utils import cargar_config_correo
+
+    try:
+        cfg = cargar_config_correo()
+        remitente = cfg.get("correo", "")
+        clave     = cfg.get("clave", "")
+        servidor  = cfg.get("servidor", "smtp.gmail.com")
+        puerto    = int(cfg.get("puerto", 465))
+
+        # Si el Admin no ha configurado el correo todavía, no podemos
+        # enviar. Devolvemos False sin lanzar excepción para que el
+        # programa siga funcionando (el pedido se guarda igual).
+        if not remitente or not clave:
+            print("[enviar_factura] Correo no configurado en Admin → Configuración.")
+            return False
+
+        # Armamos el sobre del correo: cuerpo HTML + adjunto HTML.
+        # Multipart "mixed" permite mezclar texto y archivos adjuntos.
+        sobre = MIMEMultipart("mixed")
+        sobre["From"]    = remitente
+        sobre["To"]      = correo_destino
+        sobre["Subject"] = asunto
+
+        # Cuerpo: el HTML se muestra directamente en el cliente de correo
+        sobre.attach(MIMEText(html, "html", "utf-8"))
+
+        # Adjunto: la misma factura como archivo descargable (.html)
+        adjunto = MIMEApplication(html.encode("utf-8"), _subtype="html")
+        adjunto.add_header(
+            "Content-Disposition", "attachment", filename=nombre_adjunto
+        )
+        sobre.attach(adjunto)
+
+        # SSL en el puerto 465 (Gmail). Más seguro que SMTP sin cifrar.
+        with smtplib.SMTP_SSL(servidor, puerto) as srv:
+            srv.login(remitente, clave)
+            srv.sendmail(remitente, correo_destino, sobre.as_string())
+
+        return True
+
+    except Exception as e:
+        # Sin internet, contraseña mal, o red institucional bloqueando.
+        # No relanzamos la excepción para que el pedido se guarde igual.
+        print(f"[enviar_factura] Error: {e}")
+        return False
